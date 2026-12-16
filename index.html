@@ -20,7 +20,7 @@
     #top-bar { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; flex-direction: column; gap: 8px; z-index: 20; pointer-events: none; transition: opacity 0.2s; }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
     .group { display: flex; flex-wrap: wrap; gap: 6px; pointer-events: auto; }
-    .btn { background: var(--accent); color: #fff; border: none; padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,0.35); }
+    .btn { background: var(--accent); color: #fff; border: none; padding: 8px 11px; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,0.35); }
     .btn.green { background: #10b981; }
     .btn.dark { background: #334155; font-weight: 600; }
     .btn.icon { background: var(--panel); border: 1px solid var(--border); padding: 8px 10px; font-size: 14px; }
@@ -36,12 +36,13 @@
     .tabs { display: flex; border-bottom: 1px solid var(--border); }
     .tab { flex: 1; background: none; border: none; color: var(--sub); padding: 11px 0; font-size: 12px; font-weight: 700; cursor: pointer; border-bottom: 2px solid transparent; }
     .tab.active { color: #fff; border-bottom-color: var(--accent); }
-    .pane { display: none; padding: 12px; max-height: 32vh; overflow-y: auto; }
+    .pane { display: none; padding: 12px; max-height: 34vh; overflow-y: auto; }
     .pane.active { display: block; }
 
-    .subbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 11px; color: var(--sub); }
-    .chip { background: #262c3a; color: #e2e8f0; border: 1px solid var(--border); border-radius: 8px; padding: 6px 11px; font-size: 12px; cursor: pointer; }
+    .subbar { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 11px; color: var(--sub); }
+    .chip { background: #262c3a; color: #e2e8f0; border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; font-size: 11px; cursor: pointer; white-space: nowrap; }
     .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+    .chip.danger { background: #7f1d1d; border-color: #991b1b; color: #fecaca; }
 
     #part-list { display: flex; flex-wrap: wrap; gap: 7px; }
     .part-btn { background: #262c3a; color: #fff; border: 1px solid var(--accent); border-radius: 20px; padding: 6px 14px; font-size: 12px; font-weight: 600; cursor: pointer; }
@@ -50,9 +51,9 @@
     details { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 8px; font-size: 11px; color: var(--sub); }
     .manual-row { display: flex; gap: 6px; margin-top: 8px; }
     select { flex: 1; background: #1e222d; color: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 6px; font-size: 11px; min-width: 0; }
-    .slider-row { margin-bottom: 10px; }
-    .slider-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--sub); margin-bottom: 4px; }
-    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .slider-row { margin-bottom: 9px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--sub); margin-bottom: 3px; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script type="importmap">
@@ -70,16 +71,16 @@
   <div id="top-bar">
     <div class="row">
       <div class="group">
-        <label class="btn">📦 ZIP読込<input type="file" id="in-zip" accept=".zip,.fbx,.glb,.gltf" /></label>
-        <label class="btn green">📁 フォルダ<input type="file" id="in-dir" webkitdirectory directory multiple /></label>
-        <label class="btn dark">📄 ファイル<input type="file" id="in-files" multiple /></label>
+        <label class="btn">📦 ベース読込<input type="file" id="in-base" accept=".zip,.fbx,.glb,.gltf" /></label>
+        <label class="btn green">➕ 衣装追加<input type="file" id="in-add" accept=".zip,.fbx,.glb,.gltf" /></label>
+        <label class="btn dark">📁 フォルダ<input type="file" id="in-dir" webkitdirectory directory multiple /></label>
       </div>
       <div class="group">
         <button class="btn icon" id="btn-shot" title="画像保存">📷</button>
         <button class="btn icon" id="btn-hide" title="UI非表示">👁️</button>
       </div>
     </div>
-    <div id="status">「📦 ZIP読込」または「📁 フォルダ」からモデルを選択してください</div>
+    <div id="status">「📦 ベース読込」でキャラを、「➕ 衣装追加」で別衣装を重ねられます</div>
   </div>
 
   <div id="viewport"></div>
@@ -87,14 +88,17 @@
   <div id="panel">
     <div class="tabs">
       <button class="tab active" data-pane="pane-parts">着せ替え</button>
+      <button class="tab" data-pane="pane-fit">位置調整</button>
       <button class="tab" data-pane="pane-cam">カメラ</button>
       <button class="tab" data-pane="pane-env">環境</button>
     </div>
 
+    <!-- タブ1: 着せ替え -->
     <div id="pane-parts" class="pane active">
       <div class="subbar">
-        <span id="part-count">未読込</span>
-        <button class="chip" id="btn-reset" style="padding:3px 9px;font-size:11px;">すべて表示</button>
+        <select id="sel-layer"><option>未読込</option></select>
+        <button class="chip danger" id="btn-del-layer" style="display:none;">削除</button>
+        <button class="chip" id="btn-reset-parts">全表示</button>
       </div>
       <div id="part-list">モデルを読み込むとパーツボタンが表示されます</div>
       <details id="manual-box" style="display:none;">
@@ -102,11 +106,36 @@
         <div class="manual-row">
           <select id="sel-part"></select>
           <select id="sel-tex"></select>
-          <button class="chip" id="btn-apply" style="padding:4px 10px;">適用</button>
+          <button class="chip" id="btn-apply">適用</button>
         </div>
       </details>
     </div>
 
+    <!-- タブ2: 位置・サイズ調整 -->
+    <div id="pane-fit" class="pane">
+      <div class="subbar">
+        <span id="fit-target">調整対象: 未読込</span>
+        <button class="chip" id="btn-reset-fit">初期位置に戻す</button>
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>サイズ (拡大率)</span><span id="val-scale">1.00x</span></div>
+        <input type="range" id="rng-scale" min="0.1" max="2.5" step="0.02" value="1.0" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>上下位置 (Y)</span><span id="val-y">0.00</span></div>
+        <input type="range" id="rng-y" min="-1.2" max="1.2" step="0.01" value="0" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>前後位置 (Z)</span><span id="val-z">0.00</span></div>
+        <input type="range" id="rng-z" min="-0.8" max="0.8" step="0.01" value="0" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>左右位置 (X)</span><span id="val-x">0.00</span></div>
+        <input type="range" id="rng-x" min="-0.8" max="0.8" step="0.01" value="0" />
+      </div>
+    </div>
+
+    <!-- タブ3: カメラ -->
     <div id="pane-cam" class="pane">
       <div class="subbar"><span>視点プリセット</span></div>
       <div class="group" style="margin-bottom:12px;">
@@ -121,6 +150,7 @@
       </div>
     </div>
 
+    <!-- タブ4: 環境 -->
     <div id="pane-env" class="pane">
       <div class="subbar"><span>背景</span></div>
       <div class="group" style="margin-bottom:12px;">
@@ -148,7 +178,6 @@
     const $ = (id) => document.getElementById(id);
     const setStatus = (msg) => { $('status').textContent = msg; };
 
-    // シーン・カメラ・ライト初期化
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x1a1c23);
 
@@ -172,11 +201,11 @@
     controls.target.set(0, 0.85, 0);
     controls.enableDamping = true;
 
-    const state = { model: null, parts: [], textures: [], wire: false, lerping: false };
+    // layers: [{ name, wrapper, parts, textures, tf: { scale, x, y, z } }]
+    const state = { layers: [], activeIdx: 0, wire: false, lerping: false };
     const camGoal = { pos: new THREE.Vector3(), target: new THREE.Vector3() };
     controls.addEventListener('start', () => { state.lerping = false; });
 
-    // 洗練された部位名マッピング
     const PART_LABELS = [
       [/bangs/i, '前髪', 'bangs'],
       [/hair/i, '後ろ髪', 'hair'],
@@ -199,17 +228,17 @@
       return { label: clean, key: clean.toLowerCase() };
     }
 
-    // ZIP・フォルダ・複数ファイルの共通読み込み処理
-    async function loadAssets(entries) {
+    async function loadLayer(entries, asBase) {
       const models = entries.filter(e => /\.(glb|gltf|fbx)$/i.test(e.name) && !e.name.startsWith('__MACOSX'));
       if (!models.length) return setStatus('モデル（.fbx / .glb）が見つかりません');
 
       models.sort((a, b) => (b.size || 0) - (a.size || 0));
       const mainModel = models[0];
       const images = entries.filter(e => /\.(png|jpe?g|webp|bmp)$/i.test(e.name) && !e.name.startsWith('__MACOSX'));
+      const fileName = mainModel.name.split(/[/\\]/).pop();
 
-      setStatus(`展開中: ${mainModel.name.split(/[/\\]/).pop()}...`);
-      state.textures = [];
+      setStatus(`展開中: ${fileName}...`);
+      const textures = [];
       const urlByName = {}, urlByBase = {};
 
       for (const img of images) {
@@ -218,7 +247,7 @@
         const lower = name.toLowerCase();
         const base = lower.replace(/\.[^/.]+$/, '');
         urlByName[lower] = urlByBase[base] = url;
-        state.textures.push({ name, base, url });
+        textures.push({ name, base, url });
       }
 
       const manager = new THREE.LoadingManager();
@@ -229,27 +258,24 @@
       });
 
       const modelUrl = await mainModel.getUrl();
-      const fileName = mainModel.name.split(/[/\\]/).pop();
-      const isGltf = /\.(glb|gltf)$/i.test(fileName);
+      const onDone = (obj) => registerLayer(obj, fileName, textures, asBase);
 
-      if (isGltf) {
-        new GLTFLoader(manager).load(modelUrl, (g) => initModel(g.scene, fileName));
+      if (/\.(glb|gltf)$/i.test(fileName)) {
+        new GLTFLoader(manager).load(modelUrl, (g) => onDone(g.scene));
       } else {
-        new FBXLoader(manager).load(modelUrl, (fbx) => initModel(fbx, fileName));
+        new FBXLoader(manager).load(modelUrl, (fbx) => onDone(fbx));
       }
     }
 
-    function initModel(object, fileName) {
-      if (state.model) scene.remove(state.model);
-      state.model = object;
-      state.parts = [];
-
-      // サイズ正規化・中央配置
+    function registerLayer(object, fileName, textures, asBase) {
+      // 足元中央を(0,0,0)、高さを1.7mに正規化してGroupに格納
+      const wrapper = new THREE.Group();
       const box = new THREE.Box3().setFromObject(object);
       object.scale.setScalar(1.7 / (box.getSize(new THREE.Vector3()).y || 1));
       const sBox = new THREE.Box3().setFromObject(object);
-      object.position.sub(sBox.getCenter(new THREE.Vector3()));
-      object.position.y += (sBox.max.y - sBox.min.y) / 2;
+      const center = sBox.getCenter(new THREE.Vector3());
+      object.position.set(-center.x, -sBox.min.y, -center.z);
+      wrapper.add(object);
 
       const rawMats = [];
       object.traverse((node) => {
@@ -261,7 +287,6 @@
           if (!mat || rawMats.includes(mat)) return;
           rawMats.push(mat);
 
-          // まつげ等の透過専用部位以外は透過を無効化し、腕・首の肌消えを防止
           const isAlpha = /(alpha|lash|trans)/i.test(mat.name || '');
           mat.vertexColors = false;
           mat.side = THREE.DoubleSide;
@@ -280,21 +305,36 @@
         });
       });
 
-      scene.add(object);
-      buildUI(rawMats);
-      const matched = assignTextures();
-      updateCounter();
-      setStatus(`読込完了: ${fileName}（画像 ${state.textures.length}枚 / ${matched}/${state.parts.length}部位適用）`);
+      const parts = rawMats.map((mat, idx) => {
+        const { label, key } = parsePartInfo(mat.name, idx);
+        return { mat, label, key, raw: (mat.name || '').toLowerCase() };
+      });
+
+      const matched = assignTextures(parts, textures);
+      const shortTitle = fileName.replace(/\.[^/.]+$/, '');
+
+      if (asBase || !state.layers.length) {
+        if (state.layers[0]) scene.remove(state.layers[0].wrapper);
+        state.layers[0] = { name: `ベース: ${shortTitle}`, wrapper, parts, textures, tf: { scale: 1, x: 0, y: 0, z: 0 } };
+        state.activeIdx = 0;
+      } else {
+        state.layers.push({ name: `追加${state.layers.length}: ${shortTitle}`, wrapper, parts, textures, tf: { scale: 1, x: 0, y: 0, z: 0 } });
+        state.activeIdx = state.layers.length - 1;
+      }
+
+      scene.add(wrapper);
+      renderLayerUI();
+      setStatus(`読込完了: ${fileName}（${matched}/${parts.length}部位にテクスチャ適用）`);
     }
 
-    function assignTextures() {
+    function assignTextures(parts, textures) {
       const loader = new THREE.TextureLoader();
-      const colors = state.textures.filter(t => !/(_n|_m|_e|_orm|normal|mask|rough|metal|ao|s)$/i.test(t.base));
-      const normals = state.textures.filter(t => /(_n|_normal|_nrm)$/i.test(t.base));
-      const emissives = state.textures.filter(t => /(_e|_emissive|_emit)$/i.test(t.base));
+      const colors = textures.filter(t => !/(_n|_m|_e|_orm|normal|mask|rough|metal|ao|s)$/i.test(t.base));
+      const normals = textures.filter(t => /(_n|_normal|_nrm)$/i.test(t.base));
+      const emissives = textures.filter(t => /(_e|_emissive|_emit)$/i.test(t.base));
 
       let count = 0;
-      state.parts.forEach(({ mat, key, raw }) => {
+      parts.forEach(({ mat, key, raw }) => {
         if (mat.map) {
           count++;
         } else if (colors.length) {
@@ -327,47 +367,77 @@
       return count;
     }
 
-    function buildUI(rawMats) {
+    function renderLayerUI() {
+      const selLayer = $('sel-layer');
       const list = $('part-list');
       const selPart = $('sel-part');
       const selTex = $('sel-tex');
-      list.innerHTML = selPart.innerHTML = selTex.innerHTML = '';
+      selLayer.innerHTML = list.innerHTML = selPart.innerHTML = selTex.innerHTML = '';
 
-      rawMats.forEach((mat, idx) => {
-        const { label, key } = parsePartInfo(mat.name, idx);
-        state.parts.push({ mat, label, key, raw: (mat.name || '').toLowerCase() });
+      if (!state.layers.length) {
+        selLayer.add(new Option('未読込', 0));
+        $('btn-del-layer').style.display = 'none';
+        $('manual-box').style.display = 'none';
+        $('fit-target').textContent = '調整対象: 未読込';
+        return;
+      }
 
+      state.layers.forEach((l, i) => selLayer.add(new Option(l.name, i)));
+      selLayer.value = state.activeIdx;
+      $('btn-del-layer').style.display = state.activeIdx > 0 ? 'inline-block' : 'none';
+
+      const cur = state.layers[state.activeIdx];
+      cur.parts.forEach((p, idx) => {
         const btn = document.createElement('button');
-        btn.className = 'part-btn';
-        btn.textContent = label;
+        btn.className = 'part-btn' + (p.mat.visible ? '' : ' off');
+        btn.textContent = p.label;
         btn.onclick = () => {
-          mat.visible = !mat.visible;
-          btn.classList.toggle('off', !mat.visible);
-          updateCounter();
+          p.mat.visible = !p.mat.visible;
+          btn.classList.toggle('off', !p.mat.visible);
         };
         list.appendChild(btn);
-
-        selPart.add(new Option(label, idx));
+        selPart.add(new Option(p.label, idx));
       });
 
-      state.textures.forEach((t, idx) => selTex.add(new Option(t.name, idx)));
-      $('manual-box').style.display = state.parts.length && state.textures.length ? 'block' : 'none';
+      cur.textures.forEach((t, idx) => selTex.add(new Option(t.name, idx)));
+      $('manual-box').style.display = cur.parts.length && cur.textures.length ? 'block' : 'none';
+
+      // 位置・サイズスライダーを現在選択中モデルの値に同期
+      $('fit-target').textContent = `調整対象: ${cur.name}`;
+      $('rng-scale').value = cur.tf.scale;
+      $('val-scale').textContent = `${cur.tf.scale.toFixed(2)}x`;
+      $('rng-y').value = cur.tf.y;
+      $('val-y').textContent = cur.tf.y.toFixed(2);
+      $('rng-z').value = cur.tf.z;
+      $('val-z').textContent = cur.tf.z.toFixed(2);
+      $('rng-x').value = cur.tf.x;
+      $('val-x').textContent = cur.tf.x.toFixed(2);
     }
 
-    function updateCounter() {
-      const on = state.parts.filter(p => p.mat.visible).length;
-      $('part-count').textContent = state.parts.length ? `表示中: ${on} / ${state.parts.length}` : '未読込';
+    function applyTransform() {
+      const cur = state.layers[state.activeIdx];
+      if (!cur) return;
+      cur.tf.scale = +$('rng-scale').value;
+      cur.tf.y = +$('rng-y').value;
+      cur.tf.z = +$('rng-z').value;
+      cur.tf.x = +$('rng-x').value;
+
+      cur.wrapper.scale.setScalar(cur.tf.scale);
+      cur.wrapper.position.set(cur.tf.x, cur.tf.y, cur.tf.z);
+
+      $('val-scale').textContent = `${cur.tf.scale.toFixed(2)}x`;
+      $('val-y').textContent = cur.tf.y.toFixed(2);
+      $('val-z').textContent = cur.tf.z.toFixed(2);
+      $('val-x').textContent = cur.tf.x.toFixed(2);
     }
 
-    // 各種イベント登録
-    $('in-zip').onchange = async (e) => {
-      const f = e.target.files[0];
-      if (!f) return;
-      if (!f.name.toLowerCase().endsWith('.zip')) {
-        return loadAssets([{ name: f.name, size: f.size, getUrl: async () => URL.createObjectURL(f) }]);
+    async function readSingleInput(file, asBase) {
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith('.zip')) {
+        return loadLayer([{ name: file.name, size: file.size, getUrl: async () => URL.createObjectURL(file) }], asBase);
       }
-      setStatus(`ZIP解凍中: ${f.name}...`);
-      const zip = await window.JSZip.loadAsync(f);
+      setStatus(`ZIP解凍中: ${file.name}...`);
+      const zip = await window.JSZip.loadAsync(file);
       const entries = [];
       zip.forEach((path, entry) => {
         if (!entry.dir) entries.push({
@@ -376,19 +446,37 @@
           getUrl: async () => URL.createObjectURL(await entry.async('blob'))
         });
       });
-      await loadAssets(entries);
+      await loadLayer(entries, asBase);
+    }
+
+    $('in-base').onchange = (e) => { readSingleInput(e.target.files[0], true); e.target.value = ''; };
+    $('in-add').onchange = (e) => { readSingleInput(e.target.files[0], false); e.target.value = ''; };
+    $('in-dir').onchange = (e) => {
+      const files = Array.from(e.target.files);
+      if (files.length) loadLayer(files.map(f => ({ name: f.webkitRelativePath || f.name, size: f.size, getUrl: async () => URL.createObjectURL(f) })), !state.layers.length);
+      e.target.value = '';
     };
 
-    const handleMulti = (e) => {
-      const files = Array.from(e.target.files);
-      if (files.length) loadAssets(files.map(f => ({ name: f.webkitRelativePath || f.name, size: f.size, getUrl: async () => URL.createObjectURL(f) })));
+    $('sel-layer').onchange = (e) => { state.activeIdx = +e.target.value; renderLayerUI(); };
+    $('btn-del-layer').onclick = () => {
+      if (state.activeIdx <= 0) return;
+      scene.remove(state.layers[state.activeIdx].wrapper);
+      state.layers.splice(state.activeIdx, 1);
+      state.activeIdx = 0;
+      renderLayerUI();
     };
-    $('in-dir').onchange = handleMulti;
-    $('in-files').onchange = handleMulti;
+
+    ['rng-scale', 'rng-y', 'rng-z', 'rng-x'].forEach(id => { $(id).oninput = applyTransform; });
+    $('btn-reset-fit').onclick = () => {
+      $('rng-scale').value = 1.0;
+      $('rng-y').value = $('rng-z').value = $('rng-x').value = 0;
+      applyTransform();
+    };
 
     $('btn-apply').onclick = () => {
-      const part = state.parts[$('sel-part').value];
-      const texInfo = state.textures[$('sel-tex').value];
+      const cur = state.layers[state.activeIdx];
+      const part = cur?.parts[$('sel-part').value];
+      const texInfo = cur?.textures[$('sel-tex').value];
       if (!part || !texInfo) return;
       const tex = new THREE.TextureLoader().load(texInfo.url);
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -398,10 +486,11 @@
       setStatus(`「${part.label}」に ${texInfo.name} を適用`);
     };
 
-    $('btn-reset').onclick = () => {
-      state.parts.forEach(p => { p.mat.visible = true; });
+    $('btn-reset-parts').onclick = () => {
+      const cur = state.layers[state.activeIdx];
+      if (!cur) return;
+      cur.parts.forEach(p => { p.mat.visible = true; });
       document.querySelectorAll('.part-btn').forEach(b => b.classList.remove('off'));
-      updateCounter();
     };
 
     document.querySelectorAll('.tab').forEach(tab => {
@@ -430,7 +519,7 @@
       state.wire = on;
       $('mode-solid').classList.toggle('active', !on);
       $('mode-wire').classList.toggle('active', on);
-      state.parts.forEach(p => { p.mat.wireframe = on; p.mat.needsUpdate = true; });
+      state.layers.forEach(l => l.parts.forEach(p => { p.mat.wireframe = on; p.mat.needsUpdate = true; }));
     };
     $('mode-solid').onclick = () => toggleWire(false);
     $('mode-wire').onclick = () => toggleWire(true);
