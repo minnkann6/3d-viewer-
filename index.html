@@ -8,7 +8,6 @@
     :root {
       --bg-panel: rgba(18, 20, 26, 0.92);
       --accent: #4f7df3;
-      --accent-hover: #3b68db;
       --border: rgba(255, 255, 255, 0.12);
       --text-main: #f8fafc;
       --text-sub: #94a3b8;
@@ -46,19 +45,19 @@
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      gap: 8px;
+      gap: 6px;
     }
     .btn-group {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
       pointer-events: auto;
     }
     .action-btn {
       background: var(--accent);
       color: #fff;
       border: none;
-      padding: 9px 13px;
+      padding: 9px 12px;
       border-radius: 10px;
       font-size: 12px;
       font-weight: 700;
@@ -66,15 +65,19 @@
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
     }
-    .action-btn.tex {
+    .action-btn.folder {
       background: #10b981;
+    }
+    .action-btn.sub {
+      background: #334155;
+      font-weight: 600;
     }
     .action-btn.icon-only {
       background: var(--bg-panel);
       border: 1px solid var(--border);
-      padding: 9px 11px;
+      padding: 9px 10px;
       font-size: 14px;
     }
     input[type="file"] {
@@ -89,6 +92,7 @@
       padding: 5px 10px;
       border-radius: 8px;
       border: 1px solid var(--border);
+      max-width: 100%;
     }
 
     /* UI非表示時の復帰ボタン */
@@ -119,7 +123,7 @@
       border-top: 1px solid var(--border);
       border-radius: 16px 16px 0 0;
       z-index: 20;
-      transition: transform 0.25s ease, opacity 0.2s;
+      transition: opacity 0.2s;
     }
     .tab-header {
       display: flex;
@@ -144,7 +148,7 @@
     .tab-content {
       display: none;
       padding: 12px;
-      max-height: 30vh;
+      max-height: 32vh;
       overflow-y: auto;
     }
     .tab-content.active {
@@ -190,6 +194,36 @@
       color: #64748b;
       border-color: #334155;
       text-decoration: line-through;
+    }
+
+    /* 手動テクスチャ調整用 */
+    details.manual-tex {
+      margin-top: 12px;
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      font-size: 11px;
+      color: var(--text-sub);
+    }
+    details.manual-tex summary {
+      cursor: pointer;
+      user-select: none;
+      padding: 4px 0;
+    }
+    .manual-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+      align-items: center;
+    }
+    select {
+      flex: 1;
+      background: #1e222d;
+      color: #fff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px;
+      font-size: 11px;
+      max-width: 42%;
     }
 
     /* カメラ・環境設定コントロール */
@@ -240,6 +274,7 @@
       display: block;
     }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script type="importmap">
     {
       "imports": {
@@ -256,12 +291,16 @@
     <div class="top-row">
       <div class="btn-group">
         <label class="action-btn">
-          ① モデル読込 (.fbx/.glb)
-          <input type="file" id="model-input" accept=".glb,.gltf,.fbx" />
+          📦 ZIP / モデル読込
+          <input type="file" id="zip-model-input" accept=".zip,.fbx,.glb,.gltf" />
         </label>
-        <label class="action-btn tex">
-          ② テクスチャ追加 (複数可)
-          <input type="file" id="tex-input" accept="image/*" multiple />
+        <label class="action-btn folder">
+          📁 フォルダ一括
+          <input type="file" id="folder-input" webkitdirectory directory multiple />
+        </label>
+        <label class="action-btn sub">
+          📄 複数選択
+          <input type="file" id="files-input" multiple />
         </label>
       </div>
       <div class="btn-group">
@@ -269,7 +308,7 @@
         <button class="action-btn icon-only" id="hide-ui-btn" title="UI非表示">👁️</button>
       </div>
     </div>
-    <div id="status-badge">①から3Dモデルを選択してください</div>
+    <div id="status-badge">「📦 ZIP / モデル読込」からダウンロードしたZIPを選んでください</div>
   </div>
 
   <div id="canvas-container"></div>
@@ -287,7 +326,16 @@
         <span id="parts-count">パーツ未読込</span>
         <button class="mini-btn" id="reset-parts-btn">すべて表示</button>
       </div>
-      <div id="buttons-grid">モデルを読み込むと着せ替えパーツが並びます</div>
+      <div id="buttons-grid">ZIPまたはフォルダを読み込むと着せ替えパーツが並びます</div>
+
+      <details class="manual-tex" id="manual-tex-box" style="display:none;">
+        <summary>色が合わないパーツの手動テクスチャ指定</summary>
+        <div class="manual-row">
+          <select id="manual-part-select"></select>
+          <select id="manual-img-select"></select>
+          <button class="mini-btn" id="manual-apply-btn">適用</button>
+        </div>
+      </details>
     </div>
 
     <!-- タブ2: カメラ・表示 -->
@@ -344,7 +392,6 @@
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(renderer.domElement);
 
-    // ライティング設定
     const ambientLight = new THREE.AmbientLight(0xffffff, 1.3);
     scene.add(ambientLight);
 
@@ -360,7 +407,6 @@
     controls.target.set(0, 0.85, 0);
     controls.enableDamping = true;
 
-    // カメラ自動移動補間用
     let camLerpActive = false;
     const goalCamPos = new THREE.Vector3();
     const goalTarget = new THREE.Vector3();
@@ -368,9 +414,9 @@
 
     let currentModel = null;
     let materialList = [];
+    let loadedImageEntries = []; // { name, base, url }
     let isWireframe = false;
 
-    // パーツ名自動日本語化辞書
     const JP_DICT = {
       bangs: '前髪',
       hair: '後ろ髪',
@@ -415,7 +461,6 @@
       if (JP_DICT[key]) {
         return { label: `${JP_DICT[key]} (${shortName})`, keyword: key };
       }
-      // 部分一致チェック
       for (const [dictKey, jpText] of Object.entries(JP_DICT)) {
         if (key.includes(dictKey)) {
           return { label: `${jpText} (${shortName})`, keyword: dictKey };
@@ -438,12 +483,66 @@
       return prefix;
     }
 
+    // 仮想ファイル配列（{ name, size, getBlobUrl() }）をまとめて処理する共通関数
+    async function processVirtualFiles(virtualFiles) {
+      const modelCandidates = virtualFiles.filter(f => /\.(glb|gltf|fbx)$/i.test(f.name) && !f.name.startsWith('__MACOSX'));
+      if (!modelCandidates.length) {
+        statusBadge.textContent = '3Dモデル（.fbx / .glb）が見つかりませんでした';
+        return;
+      }
+      modelCandidates.sort((a, b) => (b.size || 0) - (a.size || 0));
+      const targetModel = modelCandidates[0];
+
+      const imageCandidates = virtualFiles.filter(f => /\.(png|jpe?g|webp|bmp)$/i.test(f.name) && !f.name.startsWith('__MACOSX'));
+      statusBadge.textContent = `展開中: ${targetModel.name}（画像 ${imageCandidates.length}枚）...`;
+
+      loadedImageEntries = [];
+      const fullNameMap = {};
+      const baseNameMap = {};
+
+      for (const imgFile of imageCandidates) {
+        const url = await imgFile.getBlobUrl();
+        const fileName = imgFile.name.split(/[/\\]/).pop();
+        const lower = fileName.toLowerCase();
+        const base = lower.replace(/\.[^/.]+$/, '');
+        fullNameMap[lower] = url;
+        baseNameMap[base] = url;
+        loadedImageEntries.push({ name: fileName, lower, base, url });
+      }
+
+      // FBX内部のテクスチャ参照パスを自動でBlob URLに差し替えるマネージャー
+      const manager = new THREE.LoadingManager();
+      manager.setURLModifier((url) => {
+        if (url.startsWith('blob:') || url.startsWith('data:')) return url;
+        const clean = decodeURIComponent(url.split('?')[0]);
+        const fileName = clean.split(/[/\\]/).pop().toLowerCase();
+        if (fullNameMap[fileName]) return fullNameMap[fileName];
+
+        const base = fileName.replace(/\.[^/.]+$/, '');
+        if (baseNameMap[base]) return baseNameMap[base];
+        return url;
+      });
+
+      const modelUrl = await targetModel.getBlobUrl();
+      const ext = targetModel.name.split('.').pop().toLowerCase();
+      const cleanModelName = targetModel.name.split(/[/\\]/).pop();
+
+      const onLoaded = (object) => {
+        setupModel(object, cleanModelName);
+      };
+
+      if (ext === 'glb' || ext === 'gltf') {
+        new GLTFLoader(manager).load(modelUrl, (gltf) => onLoaded(gltf.scene));
+      } else if (ext === 'fbx') {
+        new FBXLoader(manager).load(modelUrl, (fbx) => onLoaded(fbx));
+      }
+    }
+
     function setupModel(object, fileName) {
       if (currentModel) scene.remove(currentModel);
       currentModel = object;
       materialList = [];
 
-      // サイズを高さ1.7mに正規化して中央配置
       const box = new THREE.Box3().setFromObject(object);
       const size = box.getSize(new THREE.Vector3());
       const scale = 1.7 / (size.y || 1);
@@ -457,7 +556,7 @@
       const rawMats = [];
       object.traverse((child) => {
         if (child.isMesh) {
-          // UE製モデル特有のマスク用頂点カラーが緑・ピンク化する現象を防止
+          // 頂点カラーによる緑・ピンク化を防止
           if (child.geometry && child.geometry.attributes.color) {
             child.geometry.deleteAttribute('color');
           }
@@ -470,15 +569,18 @@
             mat.side = THREE.DoubleSide;
             mat.wireframe = isWireframe;
 
-            // 法線マップ等が誤ってカラー(map)に入っている場合は外してクレイ調の清潔な色にする
-            const mapName = (mat.map?.name || '').toLowerCase();
-            if (!mat.map || /(_n|_m|normal|mask)/i.test(mapName)) {
+            // LoadingManager経由でカラーテクスチャが既に読み込まれているか確認
+            const mapSrc = (mat.map?.image?.src || mat.map?.name || '').toLowerCase();
+            const isMaskOrNormal = /(_n|_m|_orm|normal|mask)/i.test(mat.map?.name || '');
+            if (mat.map && !isMaskOrNormal) {
+              mat.map.colorSpace = THREE.SRGBColorSpace;
+              mat.color.setHex(0xffffff);
+              mat.alphaTest = 0.4;
+              mat.needsUpdate = true;
+            } else {
               mat.map = null;
               mat.color.setHex(0xe2e8f0);
-            } else {
-              mat.map.colorSpace = THREE.SRGBColorSpace;
             }
-            mat.needsUpdate = true;
           });
         }
       });
@@ -491,7 +593,12 @@
 
       rawMats.forEach((mat, idx) => {
         const info = formatPartLabel(mat.name, idx, prefix);
-        materialList.push({ mat, keyword: info.keyword, rawName: (mat.name || '').toLowerCase() });
+        materialList.push({
+          mat,
+          label: info.label,
+          keyword: info.keyword,
+          rawName: (mat.name || '').toLowerCase()
+        });
 
         const btn = document.createElement('button');
         btn.className = 'part-btn';
@@ -504,9 +611,138 @@
         grid.appendChild(btn);
       });
 
+      // 未割り当てのマテリアルに対してファイル名から追加で自動マッチング
+      const autoMatchedCount = autoAssignRemainingTextures();
+      updateManualSelectors();
       updatePartsCounter();
-      statusBadge.textContent = `表示中: ${fileName}（②からテクスチャを追加できます）`;
+
+      statusBadge.textContent =
+        `読込完了: ${fileName}（画像 ${loadedImageEntries.length}枚 / ${autoMatchedCount}/${materialList.length}部位にテクスチャ適用）`;
     }
+
+    function autoAssignRemainingTextures() {
+      const loader = new THREE.TextureLoader();
+
+      // カラー画像・法線・発光を分類
+      const colorImgs = [];
+      const normalImgs = [];
+      const emissiveImgs = [];
+
+      loadedImageEntries.forEach(entry => {
+        if (/(_n|_normal|_nrm)$/i.test(entry.base)) {
+          normalImgs.push(entry);
+        } else if (/(_e|_emissive|_emit)$/i.test(entry.base)) {
+          emissiveImgs.push(entry);
+        } else if (/(_m|_mask|_orm|_rough|_metal|_ao|_s)$/i.test(entry.base)) {
+          // マスク系は除外
+        } else {
+          colorImgs.push(entry);
+        }
+      });
+
+      let applied = 0;
+
+      materialList.forEach(({ mat, keyword, rawName }) => {
+        // すでにFBXLoader経由でmapが入っている場合もカウント
+        if (mat.map) {
+          applied++;
+        } else if (colorImgs.length > 0) {
+          // 1. マテリアル名全体 or キーワードで検索（_D / _BC / _Color 優先）
+          const searchKeys = [rawName.replace(/^mi_/i, ''), keyword].filter(k => k && k.length >= 2);
+          let match = colorImgs.find(img =>
+            searchKeys.some(k => img.base.includes(k)) && /(_d|_bc|_albedo|_color|_diff|_main)/i.test(img.base)
+          );
+          if (!match) {
+            match = colorImgs.find(img => searchKeys.some(k => img.base.includes(k)));
+          }
+          // 2. 部位名を含まない共通テクスチャ（キャラ全体1枚アトラス等）へのフォールバック
+          if (!match) {
+            const commonAtlas = colorImgs.find(img =>
+              /(_d|_bc|_albedo|_color|_diff)$/i.test(img.base) &&
+              !/(bangs|hair|face|eye|up|down|cloth|weapon|acc)/i.test(img.base)
+            );
+            if (commonAtlas) match = commonAtlas;
+          }
+          if (!match && colorImgs.length === 1) {
+            match = colorImgs[0];
+          }
+
+          if (match) {
+            const tex = loader.load(match.url);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            mat.map = tex;
+            mat.color.setHex(0xffffff);
+            mat.alphaTest = 0.4;
+            mat.needsUpdate = true;
+            applied++;
+          }
+        }
+
+        // 法線・発光マップの補助適用
+        if (keyword) {
+          const nMatch = normalImgs.find(img => img.base.includes(keyword));
+          if (nMatch && !mat.normalMap) {
+            mat.normalMap = loader.load(nMatch.url);
+            mat.needsUpdate = true;
+          }
+          const eMatch = emissiveImgs.find(img => img.base.includes(keyword));
+          if (eMatch && !mat.emissiveMap) {
+            const eTex = loader.load(eMatch.url);
+            eTex.colorSpace = THREE.SRGBColorSpace;
+            mat.emissiveMap = eTex;
+            mat.emissive.setHex(0xffffff);
+            mat.emissiveIntensity = 0.8;
+            mat.needsUpdate = true;
+          }
+        }
+      });
+
+      return applied;
+    }
+
+    // 手動テクスチャ指定用のプルダウン更新
+    function updateManualSelectors() {
+      const box = document.getElementById('manual-tex-box');
+      if (!materialList.length || !loadedImageEntries.length) {
+        box.style.display = 'none';
+        return;
+      }
+      box.style.display = 'block';
+
+      const partSel = document.getElementById('manual-part-select');
+      const imgSel = document.getElementById('manual-img-select');
+      partSel.innerHTML = '';
+      imgSel.innerHTML = '';
+
+      materialList.forEach((item, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.textContent = item.label;
+        partSel.appendChild(opt);
+      });
+
+      loadedImageEntries.forEach((img, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.textContent = img.name;
+        imgSel.appendChild(opt);
+      });
+    }
+
+    document.getElementById('manual-apply-btn').addEventListener('click', () => {
+      const pIdx = parseInt(document.getElementById('manual-part-select').value, 10);
+      const iIdx = parseInt(document.getElementById('manual-img-select').value, 10);
+      const item = materialList[pIdx];
+      const img = loadedImageEntries[iIdx];
+      if (!item || !img) return;
+
+      const tex = new THREE.TextureLoader().load(img.url);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      item.mat.map = tex;
+      item.mat.color.setHex(0xffffff);
+      item.mat.needsUpdate = true;
+      statusBadge.textContent = `「${item.label}」に ${img.name} を適用しました`;
+    });
 
     function updatePartsCounter() {
       const total = materialList.length;
@@ -515,90 +751,63 @@
         total ? `表示中: ${visible} / ${total} パーツ` : 'パーツ未読込';
     }
 
-    // ① モデル読み込み
-    document.getElementById('model-input').addEventListener('change', (e) => {
+    // 入力1: ZIPファイル または 単体モデルファイル
+    document.getElementById('zip-model-input').addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      statusBadge.textContent = `読み込み中: ${file.name}...`;
-      const url = URL.createObjectURL(file);
-      const ext = file.name.split('.').pop().toLowerCase();
 
-      if (ext === 'glb' || ext === 'gltf') {
-        new GLTFLoader().load(url, (gltf) => setupModel(gltf.scene, file.name));
-      } else if (ext === 'fbx') {
-        new FBXLoader().load(url, (fbx) => setupModel(fbx, file.name));
+      if (file.name.toLowerCase().endsWith('.zip')) {
+        statusBadge.textContent = `ZIPを解凍中: ${file.name}...`;
+        try {
+          const zip = await window.JSZip.loadAsync(file);
+          const vFiles = [];
+          zip.forEach((relativePath, zipEntry) => {
+            if (!zipEntry.dir) {
+              vFiles.push({
+                name: relativePath,
+                size: zipEntry._data?.uncompressedSize || 0,
+                getBlobUrl: async () => {
+                  const blob = await zipEntry.async('blob');
+                  return URL.createObjectURL(blob);
+                }
+              });
+            }
+          });
+          await processVirtualFiles(vFiles);
+        } catch (err) {
+          statusBadge.textContent = 'ZIPの読み込みに失敗しました（ファイル形式を確認してください）';
+        }
+      } else {
+        await processVirtualFiles([{
+          name: file.name,
+          size: file.size,
+          getBlobUrl: async () => URL.createObjectURL(file)
+        }]);
       }
     });
 
-    // ② テクスチャ追加（複数選択対応・種類自動判別）
-    document.getElementById('tex-input').addEventListener('change', (e) => {
+    // 入力2: フォルダ一括選択
+    document.getElementById('folder-input').addEventListener('change', async (e) => {
       const files = Array.from(e.target.files);
       if (!files.length) return;
-      if (!materialList.length) {
-        statusBadge.textContent = '先に①からモデルを読み込んでください';
-        return;
-      }
+      const vFiles = files.map(f => ({
+        name: f.webkitRelativePath || f.name,
+        size: f.size,
+        getBlobUrl: async () => URL.createObjectURL(f)
+      }));
+      await processVirtualFiles(vFiles);
+    });
 
-      const loader = new THREE.TextureLoader();
-      const colorTexList = [];
-      const normalTexList = [];
-      const emissiveTexList = [];
-
-      files.forEach((file) => {
-        const lower = file.name.toLowerCase();
-        const base = lower.replace(/\.[^/.]+$/, '');
-        const url = URL.createObjectURL(file);
-
-        if (/(_n|_normal|_nrm)$/i.test(base)) {
-          normalTexList.push({ base, tex: loader.load(url) });
-        } else if (/(_e|_emissive|_emit)$/i.test(base)) {
-          const tex = loader.load(url);
-          tex.colorSpace = THREE.SRGBColorSpace;
-          emissiveTexList.push({ base, tex });
-        } else if (/(_m|_mask|_orm|_rough|_metal|_ao|_s)$/i.test(base)) {
-          // マスク系画像はカラーに誤適用しないようスキップ
-        } else {
-          const tex = loader.load(url);
-          tex.colorSpace = THREE.SRGBColorSpace;
-          colorTexList.push({ base, tex });
-        }
-      });
-
-      let appliedCount = 0;
-      materialList.forEach(({ mat, keyword }) => {
-        if (keyword) {
-          const cMatch = colorTexList.find(t => t.base.includes(keyword));
-          if (cMatch) {
-            mat.map = cMatch.tex;
-            mat.color.setHex(0xffffff);
-            mat.alphaTest = 0.4;
-            appliedCount++;
-          }
-          const nMatch = normalTexList.find(t => t.base.includes(keyword));
-          if (nMatch) {
-            mat.normalMap = nMatch.tex;
-          }
-          const eMatch = emissiveTexList.find(t => t.base.includes(keyword));
-          if (eMatch) {
-            mat.emissiveMap = eMatch.tex;
-            mat.emissive.setHex(0xffffff);
-            mat.emissiveIntensity = 0.8;
-          }
-          mat.needsUpdate = true;
-        }
-      });
-
-      // 単一テクスチャのみ選択された場合のフォールバック
-      if (appliedCount === 0 && colorTexList.length === 1) {
-        materialList.forEach(({ mat }) => {
-          mat.map = colorTexList[0].tex;
-          mat.color.setHex(0xffffff);
-          mat.needsUpdate = true;
-        });
-        appliedCount = materialList.length;
-      }
-
-      statusBadge.textContent = `テクスチャ適用完了（${files.length}枚読込 / ${appliedCount}部位に反映）`;
+    // 入力3: 複数ファイル一括選択（標準ファイラー起動）
+    document.getElementById('files-input').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files);
+      if (!files.length) return;
+      const vFiles = files.map(f => ({
+        name: f.name,
+        size: f.size,
+        getBlobUrl: async () => URL.createObjectURL(f)
+      }));
+      await processVirtualFiles(vFiles);
     });
 
     // すべて表示リセット
