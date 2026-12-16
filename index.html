@@ -3,276 +3,56 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>3D 着せ替えビューア</title>
+  <title>3D 着せ替えスタジオ</title>
   <style>
     :root {
-      --bg-panel: rgba(18, 20, 26, 0.92);
+      --panel: rgba(18, 20, 26, 0.92);
       --accent: #4f7df3;
       --border: rgba(255, 255, 255, 0.12);
-      --text-main: #f8fafc;
-      --text-sub: #94a3b8;
+      --text: #f8fafc;
+      --sub: #94a3b8;
     }
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-    body {
-      margin: 0;
-      overflow: hidden;
-      background: #1a1c23;
-      color: var(--text-main);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    }
-    #canvas-container {
-      width: 100vw;
-      height: 100vh;
-    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; overflow: hidden; background: #1a1c23; color: var(--text); font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    #viewport { width: 100vw; height: 100vh; }
 
-    /* 上部コントロールバー */
-    #top-bar {
-      position: fixed;
-      top: 12px;
-      left: 12px;
-      right: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      z-index: 20;
-      pointer-events: none;
-      transition: opacity 0.2s;
-    }
-    .top-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 6px;
-    }
-    .btn-group {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      pointer-events: auto;
-    }
-    .action-btn {
-      background: var(--accent);
-      color: #fff;
-      border: none;
-      padding: 9px 12px;
-      border-radius: 10px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .action-btn.folder {
-      background: #10b981;
-    }
-    .action-btn.sub {
-      background: #334155;
-      font-weight: 600;
-    }
-    .action-btn.icon-only {
-      background: var(--bg-panel);
-      border: 1px solid var(--border);
-      padding: 9px 10px;
-      font-size: 14px;
-    }
-    input[type="file"] {
-      display: none;
-    }
-    #status-badge {
-      align-self: flex-start;
-      background: var(--bg-panel);
-      backdrop-filter: blur(8px);
-      color: #cbd5e1;
-      font-size: 11px;
-      padding: 5px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      max-width: 100%;
-    }
+    /* 上部バー */
+    #top-bar { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; flex-direction: column; gap: 8px; z-index: 20; pointer-events: none; transition: opacity 0.2s; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .group { display: flex; flex-wrap: wrap; gap: 6px; pointer-events: auto; }
+    .btn { background: var(--accent); color: #fff; border: none; padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,0.35); }
+    .btn.green { background: #10b981; }
+    .btn.dark { background: #334155; font-weight: 600; }
+    .btn.icon { background: var(--panel); border: 1px solid var(--border); padding: 8px 10px; font-size: 14px; }
+    input[type="file"] { display: none; }
+    #status { align-self: flex-start; background: var(--panel); backdrop-filter: blur(8px); color: #cbd5e1; font-size: 11px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); }
 
-    /* UI非表示時の復帰ボタン */
-    #restore-ui-btn {
-      position: fixed;
-      top: 12px;
-      right: 12px;
-      z-index: 30;
-      background: var(--bg-panel);
-      color: #fff;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 12px;
-      font-weight: bold;
-      display: none;
-      cursor: pointer;
-    }
+    #show-ui-btn { position: fixed; top: 12px; right: 12px; z-index: 30; display: none; }
+    .ui-hidden #top-bar, .ui-hidden #panel { opacity: 0; pointer-events: none; }
+    .ui-hidden #show-ui-btn { display: block; }
 
-    /* 下部タブ式コントロールパネル */
-    #bottom-panel {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background: var(--bg-panel);
-      backdrop-filter: blur(12px);
-      border-top: 1px solid var(--border);
-      border-radius: 16px 16px 0 0;
-      z-index: 20;
-      transition: opacity 0.2s;
-    }
-    .tab-header {
-      display: flex;
-      border-bottom: 1px solid var(--border);
-      padding: 0 8px;
-    }
-    .tab-btn {
-      flex: 1;
-      background: none;
-      border: none;
-      color: var(--text-sub);
-      padding: 11px 4px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      border-bottom: 2px solid transparent;
-    }
-    .tab-btn.active {
-      color: #fff;
-      border-bottom-color: var(--accent);
-    }
-    .tab-content {
-      display: none;
-      padding: 12px;
-      max-height: 32vh;
-      overflow-y: auto;
-    }
-    .tab-content.active {
-      display: block;
-    }
+    /* 下部パネル */
+    #panel { position: fixed; bottom: 0; left: 0; right: 0; background: var(--panel); backdrop-filter: blur(12px); border-top: 1px solid var(--border); border-radius: 16px 16px 0 0; z-index: 20; transition: opacity 0.2s; }
+    .tabs { display: flex; border-bottom: 1px solid var(--border); }
+    .tab { flex: 1; background: none; border: none; color: var(--sub); padding: 11px 0; font-size: 12px; font-weight: 700; cursor: pointer; border-bottom: 2px solid transparent; }
+    .tab.active { color: #fff; border-bottom-color: var(--accent); }
+    .pane { display: none; padding: 12px; max-height: 32vh; overflow-y: auto; }
+    .pane.active { display: block; }
 
-    /* パーツボタン群 */
-    .panel-subbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-      font-size: 11px;
-      color: var(--text-sub);
-    }
-    .mini-btn {
-      background: #2d3343;
-      color: #e2e8f0;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 4px 10px;
-      font-size: 11px;
-      cursor: pointer;
-    }
-    #buttons-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-    }
-    .part-btn {
-      background: #262c3a;
-      color: #fff;
-      border: 1px solid var(--accent);
-      border-radius: 20px;
-      padding: 6px 13px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: 0.15s;
-    }
-    .part-btn.off {
-      background: #16181f;
-      color: #64748b;
-      border-color: #334155;
-      text-decoration: line-through;
-    }
+    .subbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 11px; color: var(--sub); }
+    .chip { background: #262c3a; color: #e2e8f0; border: 1px solid var(--border); border-radius: 8px; padding: 6px 11px; font-size: 12px; cursor: pointer; }
+    .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
 
-    /* 手動テクスチャ調整用 */
-    details.manual-tex {
-      margin-top: 12px;
-      border-top: 1px solid var(--border);
-      padding-top: 8px;
-      font-size: 11px;
-      color: var(--text-sub);
-    }
-    details.manual-tex summary {
-      cursor: pointer;
-      user-select: none;
-      padding: 4px 0;
-    }
-    .manual-row {
-      display: flex;
-      gap: 6px;
-      margin-top: 8px;
-      align-items: center;
-    }
-    select {
-      flex: 1;
-      background: #1e222d;
-      color: #fff;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 6px;
-      font-size: 11px;
-      max-width: 42%;
-    }
+    #part-list { display: flex; flex-wrap: wrap; gap: 7px; }
+    .part-btn { background: #262c3a; color: #fff; border: 1px solid var(--accent); border-radius: 20px; padding: 6px 14px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .part-btn.off { background: #16181f; color: #64748b; border-color: #334155; text-decoration: line-through; }
 
-    /* カメラ・環境設定コントロール */
-    .control-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 12px;
-      align-items: center;
-    }
-    .chip-btn {
-      background: #262c3a;
-      color: #e2e8f0;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 12px;
-      font-size: 12px;
-      cursor: pointer;
-    }
-    .chip-btn.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-      font-weight: bold;
-    }
-    .slider-group {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      margin-bottom: 10px;
-    }
-    .slider-label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11px;
-      color: var(--text-sub);
-    }
-    input[type="range"] {
-      width: 100%;
-      accent-color: var(--accent);
-    }
-    .ui-hidden #top-bar,
-    .ui-hidden #bottom-panel {
-      opacity: 0;
-      pointer-events: none;
-    }
-    .ui-hidden #restore-ui-btn {
-      display: block;
-    }
+    details { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 8px; font-size: 11px; color: var(--sub); }
+    .manual-row { display: flex; gap: 6px; margin-top: 8px; }
+    select { flex: 1; background: #1e222d; color: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 6px; font-size: 11px; min-width: 0; }
+    .slider-row { margin-bottom: 10px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--sub); margin-bottom: 4px; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script type="importmap">
@@ -285,89 +65,76 @@
   </script>
 </head>
 <body>
-  <button id="restore-ui-btn">UIを表示</button>
+  <button class="btn icon" id="show-ui-btn">UI表示</button>
 
   <div id="top-bar">
-    <div class="top-row">
-      <div class="btn-group">
-        <label class="action-btn">
-          📦 ZIP / モデル読込
-          <input type="file" id="zip-model-input" accept=".zip,.fbx,.glb,.gltf" />
-        </label>
-        <label class="action-btn folder">
-          📁 フォルダ一括
-          <input type="file" id="folder-input" webkitdirectory directory multiple />
-        </label>
-        <label class="action-btn sub">
-          📄 複数選択
-          <input type="file" id="files-input" multiple />
-        </label>
+    <div class="row">
+      <div class="group">
+        <label class="btn">📦 ZIP読込<input type="file" id="in-zip" accept=".zip,.fbx,.glb,.gltf" /></label>
+        <label class="btn green">📁 フォルダ<input type="file" id="in-dir" webkitdirectory directory multiple /></label>
+        <label class="btn dark">📄 ファイル<input type="file" id="in-files" multiple /></label>
       </div>
-      <div class="btn-group">
-        <button class="action-btn icon-only" id="shot-btn" title="画像保存">📷</button>
-        <button class="action-btn icon-only" id="hide-ui-btn" title="UI非表示">👁️</button>
+      <div class="group">
+        <button class="btn icon" id="btn-shot" title="画像保存">📷</button>
+        <button class="btn icon" id="btn-hide" title="UI非表示">👁️</button>
       </div>
     </div>
-    <div id="status-badge">「📦 ZIP / モデル読込」からダウンロードしたZIPを選んでください</div>
+    <div id="status">「📦 ZIP読込」または「📁 フォルダ」からモデルを選択してください</div>
   </div>
 
-  <div id="canvas-container"></div>
+  <div id="viewport"></div>
 
-  <div id="bottom-panel">
-    <div class="tab-header">
-      <button class="tab-btn active" data-tab="tab-parts">パーツ着脱</button>
-      <button class="tab-btn" data-tab="tab-camera">カメラ・表示</button>
-      <button class="tab-btn" data-tab="tab-env">ライト・背景</button>
+  <div id="panel">
+    <div class="tabs">
+      <button class="tab active" data-pane="pane-parts">着せ替え</button>
+      <button class="tab" data-pane="pane-cam">カメラ</button>
+      <button class="tab" data-pane="pane-env">環境</button>
     </div>
 
-    <!-- タブ1: パーツ着脱 -->
-    <div id="tab-parts" class="tab-content active">
-      <div class="panel-subbar">
-        <span id="parts-count">パーツ未読込</span>
-        <button class="mini-btn" id="reset-parts-btn">すべて表示</button>
+    <div id="pane-parts" class="pane active">
+      <div class="subbar">
+        <span id="part-count">未読込</span>
+        <button class="chip" id="btn-reset" style="padding:3px 9px;font-size:11px;">すべて表示</button>
       </div>
-      <div id="buttons-grid">ZIPまたはフォルダを読み込むと着せ替えパーツが並びます</div>
-
-      <details class="manual-tex" id="manual-tex-box" style="display:none;">
-        <summary>色が合わないパーツの手動テクスチャ指定</summary>
+      <div id="part-list">モデルを読み込むとパーツボタンが表示されます</div>
+      <details id="manual-box" style="display:none;">
+        <summary>テクスチャ個別調整</summary>
         <div class="manual-row">
-          <select id="manual-part-select"></select>
-          <select id="manual-img-select"></select>
-          <button class="mini-btn" id="manual-apply-btn">適用</button>
+          <select id="sel-part"></select>
+          <select id="sel-tex"></select>
+          <button class="chip" id="btn-apply" style="padding:4px 10px;">適用</button>
         </div>
       </details>
     </div>
 
-    <!-- タブ2: カメラ・表示 -->
-    <div id="tab-camera" class="tab-content">
-      <div class="panel-subbar"><span>カメラ視点プリセット</span></div>
-      <div class="control-row">
-        <button class="chip-btn" data-cam="full">全身（正面）</button>
-        <button class="chip-btn" data-cam="face">顔アップ</button>
-        <button class="chip-btn" data-cam="back">背面</button>
+    <div id="pane-cam" class="pane">
+      <div class="subbar"><span>視点プリセット</span></div>
+      <div class="group" style="margin-bottom:12px;">
+        <button class="chip" data-view="full">全身</button>
+        <button class="chip" data-view="face">顔アップ</button>
+        <button class="chip" data-view="back">背面</button>
       </div>
-      <div class="panel-subbar"><span>表示モード（衣装干渉チェック用）</span></div>
-      <div class="control-row">
-        <button class="chip-btn active" id="mode-solid">通常表示</button>
-        <button class="chip-btn" id="mode-wire">ワイヤーフレーム</button>
+      <div class="subbar"><span>表示モード</span></div>
+      <div class="group">
+        <button class="chip active" id="mode-solid">通常</button>
+        <button class="chip" id="mode-wire">ワイヤー</button>
       </div>
     </div>
 
-    <!-- タブ3: ライト・背景 -->
-    <div id="tab-env" class="tab-content">
-      <div class="panel-subbar"><span>背景テーマ</span></div>
-      <div class="control-row">
-        <button class="chip-btn active" data-bg="#1a1c23">ダーク</button>
-        <button class="chip-btn" data-bg="#cbd5e1">スタジオ（明）</button>
-        <button class="chip-btn" data-bg="#00b140">グリーンバック</button>
+    <div id="pane-env" class="pane">
+      <div class="subbar"><span>背景</span></div>
+      <div class="group" style="margin-bottom:12px;">
+        <button class="chip active" data-bg="#1a1c23">ダーク</button>
+        <button class="chip" data-bg="#cbd5e1">スタジオ</button>
+        <button class="chip" data-bg="#00b140">グリーン</button>
       </div>
-      <div class="slider-group">
-        <div class="slider-label"><span>ライトの明るさ</span><span id="light-val">1.6</span></div>
-        <input type="range" id="light-intensity" min="0.4" max="3.0" step="0.1" value="1.6" />
+      <div class="slider-row">
+        <div class="slider-head"><span>ライト明るさ</span><span id="val-light">1.6</span></div>
+        <input type="range" id="rng-light" min="0.4" max="3.0" step="0.1" value="1.6" />
       </div>
-      <div class="slider-group">
-        <div class="slider-label"><span>ライトの向き（回転）</span><span id="angle-val">45°</span></div>
-        <input type="range" id="light-angle" min="0" max="360" step="5" value="45" />
+      <div class="slider-row">
+        <div class="slider-head"><span>ライト角度</span><span id="val-angle">45°</span></div>
+        <input type="range" id="rng-angle" min="0" max="360" step="5" value="45" />
       </div>
     </div>
   </div>
@@ -378,545 +145,343 @@
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 
-    const container = document.getElementById('canvas-container');
-    const statusBadge = document.getElementById('status-badge');
+    const $ = (id) => document.getElementById(id);
+    const setStatus = (msg) => { $('status').textContent = msg; };
+
+    // シーン・カメラ・ライト初期化
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x1a1c23);
 
-    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.05, 100);
+    const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 100);
     camera.position.set(0, 0.95, 2.7);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    container.appendChild(renderer.domElement);
+    $('viewport').appendChild(renderer.domElement);
 
-    const ambientLight = new THREE.AmbientLight(0xffffff, 1.3);
-    scene.add(ambientLight);
-
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.6);
-    dirLight.position.set(2.5, 4, 2.5);
-    scene.add(dirLight);
-
+    const ambient = new THREE.AmbientLight(0xffffff, 1.3);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.6);
+    keyLight.position.set(2.5, 4, 2.5);
     const rimLight = new THREE.DirectionalLight(0xdbeafe, 0.6);
     rimLight.position.set(-2, 3, -3);
-    scene.add(rimLight);
+    scene.add(ambient, keyLight, rimLight);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(0, 0.85, 0);
     controls.enableDamping = true;
 
-    let camLerpActive = false;
-    const goalCamPos = new THREE.Vector3();
-    const goalTarget = new THREE.Vector3();
-    controls.addEventListener('start', () => { camLerpActive = false; });
+    const state = { model: null, parts: [], textures: [], wire: false, lerping: false };
+    const camGoal = { pos: new THREE.Vector3(), target: new THREE.Vector3() };
+    controls.addEventListener('start', () => { state.lerping = false; });
 
-    let currentModel = null;
-    let materialList = [];
-    let loadedImageEntries = []; // { name, base, url }
-    let isWireframe = false;
+    // 洗練された部位名マッピング
+    const PART_LABELS = [
+      [/bangs/i, '前髪', 'bangs'],
+      [/hair/i, '後ろ髪', 'hair'],
+      [/face/i, '顔・肌', 'face'],
+      [/eye/i, '瞳', 'eye'],
+      [/alpha|lash/i, 'まつげ・透過', 'alpha'],
+      [/up|upper|top/i, 'トップス', 'up'],
+      [/down|lower|bottom/i, 'ボトムス', 'down'],
+      [/cloth|cloak|cape/i, 'マント・装飾', 'cloth'],
+      [/body|skin/i, '素体', 'body'],
+      [/acc/i, 'アクセサリー', 'acc'],
+      [/weapon|sword/i, '武器', 'weapon']
+    ];
 
-    const JP_DICT = {
-      bangs: '前髪',
-      hair: '後ろ髪',
-      face: '顔',
-      eye: '瞳・目',
-      eyes: '瞳・目',
-      eyebrow: '眉',
-      eyelash: 'まつげ',
-      mouth: '口元',
-      body: '素体・肌',
-      skin: '肌',
-      up: '上半身衣装',
-      upper: '上半身衣装',
-      top: 'トップス',
-      down: '下半身衣装',
-      lower: '下半身衣装',
-      bottom: 'ボトムス',
-      cloth: 'マント・布装飾',
-      cloak: 'マント',
-      cape: 'ケープ',
-      skirt: 'スカート',
-      dress: 'ドレス',
-      shoe: '靴',
-      shoes: '靴',
-      boot: 'ブーツ',
-      boots: 'ブーツ',
-      glove: '手袋',
-      gloves: '手袋',
-      acc: 'アクセサリー',
-      accessory: 'アクセサリー',
-      weapon: '武器',
-      sword: '剣'
-    };
-
-    function formatPartLabel(rawName, index, commonPrefix) {
-      let shortName = rawName || `Part_${index + 1}`;
-      if (commonPrefix && shortName.startsWith(commonPrefix) && shortName.length > commonPrefix.length) {
-        shortName = shortName.slice(commonPrefix.length);
+    function parsePartInfo(rawName, idx) {
+      const clean = (rawName || `Part_${idx + 1}`).replace(/^[A-Za-z0-9]+Md\d+[_\-]?/i, '');
+      for (const [regex, label, key] of PART_LABELS) {
+        if (regex.test(clean)) return { label, key };
       }
-      shortName = shortName.replace(/^[_\-\s]+/, '');
-      const key = shortName.toLowerCase();
-      if (JP_DICT[key]) {
-        return { label: `${JP_DICT[key]} (${shortName})`, keyword: key };
-      }
-      for (const [dictKey, jpText] of Object.entries(JP_DICT)) {
-        if (key.includes(dictKey)) {
-          return { label: `${jpText} (${shortName})`, keyword: dictKey };
-        }
-      }
-      return { label: shortName, keyword: key };
+      return { label: clean, key: clean.toLowerCase() };
     }
 
-    function getCommonPrefix(names) {
-      if (names.length < 2) {
-        const m = (names[0] || '').match(/^[A-Za-z0-9]+Md\d+/i);
-        return m ? m[0] : '';
-      }
-      let prefix = names[0];
-      for (let i = 1; i < names.length; i++) {
-        while (!names[i].startsWith(prefix) && prefix.length > 0) {
-          prefix = prefix.slice(0, -1);
-        }
-      }
-      return prefix;
-    }
+    // ZIP・フォルダ・複数ファイルの共通読み込み処理
+    async function loadAssets(entries) {
+      const models = entries.filter(e => /\.(glb|gltf|fbx)$/i.test(e.name) && !e.name.startsWith('__MACOSX'));
+      if (!models.length) return setStatus('モデル（.fbx / .glb）が見つかりません');
 
-    // 仮想ファイル配列（{ name, size, getBlobUrl() }）をまとめて処理する共通関数
-    async function processVirtualFiles(virtualFiles) {
-      const modelCandidates = virtualFiles.filter(f => /\.(glb|gltf|fbx)$/i.test(f.name) && !f.name.startsWith('__MACOSX'));
-      if (!modelCandidates.length) {
-        statusBadge.textContent = '3Dモデル（.fbx / .glb）が見つかりませんでした';
-        return;
-      }
-      modelCandidates.sort((a, b) => (b.size || 0) - (a.size || 0));
-      const targetModel = modelCandidates[0];
+      models.sort((a, b) => (b.size || 0) - (a.size || 0));
+      const mainModel = models[0];
+      const images = entries.filter(e => /\.(png|jpe?g|webp|bmp)$/i.test(e.name) && !e.name.startsWith('__MACOSX'));
 
-      const imageCandidates = virtualFiles.filter(f => /\.(png|jpe?g|webp|bmp)$/i.test(f.name) && !f.name.startsWith('__MACOSX'));
-      statusBadge.textContent = `展開中: ${targetModel.name}（画像 ${imageCandidates.length}枚）...`;
+      setStatus(`展開中: ${mainModel.name.split(/[/\\]/).pop()}...`);
+      state.textures = [];
+      const urlByName = {}, urlByBase = {};
 
-      loadedImageEntries = [];
-      const fullNameMap = {};
-      const baseNameMap = {};
-
-      for (const imgFile of imageCandidates) {
-        const url = await imgFile.getBlobUrl();
-        const fileName = imgFile.name.split(/[/\\]/).pop();
-        const lower = fileName.toLowerCase();
+      for (const img of images) {
+        const url = await img.getUrl();
+        const name = img.name.split(/[/\\]/).pop();
+        const lower = name.toLowerCase();
         const base = lower.replace(/\.[^/.]+$/, '');
-        fullNameMap[lower] = url;
-        baseNameMap[base] = url;
-        loadedImageEntries.push({ name: fileName, lower, base, url });
+        urlByName[lower] = urlByBase[base] = url;
+        state.textures.push({ name, base, url });
       }
 
-      // FBX内部のテクスチャ参照パスを自動でBlob URLに差し替えるマネージャー
       const manager = new THREE.LoadingManager();
       manager.setURLModifier((url) => {
-        if (url.startsWith('blob:') || url.startsWith('data:')) return url;
-        const clean = decodeURIComponent(url.split('?')[0]);
-        const fileName = clean.split(/[/\\]/).pop().toLowerCase();
-        if (fullNameMap[fileName]) return fullNameMap[fileName];
-
-        const base = fileName.replace(/\.[^/.]+$/, '');
-        if (baseNameMap[base]) return baseNameMap[base];
-        return url;
+        if (/^(blob:|data:)/.test(url)) return url;
+        const file = decodeURIComponent(url.split('?')[0]).split(/[/\\]/).pop().toLowerCase();
+        return urlByName[file] || urlByBase[file.replace(/\.[^/.]+$/, '')] || url;
       });
 
-      const modelUrl = await targetModel.getBlobUrl();
-      const ext = targetModel.name.split('.').pop().toLowerCase();
-      const cleanModelName = targetModel.name.split(/[/\\]/).pop();
+      const modelUrl = await mainModel.getUrl();
+      const fileName = mainModel.name.split(/[/\\]/).pop();
+      const isGltf = /\.(glb|gltf)$/i.test(fileName);
 
-      const onLoaded = (object) => {
-        setupModel(object, cleanModelName);
-      };
-
-      if (ext === 'glb' || ext === 'gltf') {
-        new GLTFLoader(manager).load(modelUrl, (gltf) => onLoaded(gltf.scene));
-      } else if (ext === 'fbx') {
-        new FBXLoader(manager).load(modelUrl, (fbx) => onLoaded(fbx));
+      if (isGltf) {
+        new GLTFLoader(manager).load(modelUrl, (g) => initModel(g.scene, fileName));
+      } else {
+        new FBXLoader(manager).load(modelUrl, (fbx) => initModel(fbx, fileName));
       }
     }
 
-    function setupModel(object, fileName) {
-      if (currentModel) scene.remove(currentModel);
-      currentModel = object;
-      materialList = [];
+    function initModel(object, fileName) {
+      if (state.model) scene.remove(state.model);
+      state.model = object;
+      state.parts = [];
 
+      // サイズ正規化・中央配置
       const box = new THREE.Box3().setFromObject(object);
-      const size = box.getSize(new THREE.Vector3());
-      const scale = 1.7 / (size.y || 1);
-      object.scale.setScalar(scale);
-
-      const scaledBox = new THREE.Box3().setFromObject(object);
-      const center = scaledBox.getCenter(new THREE.Vector3());
-      object.position.sub(center);
-      object.position.y += (scaledBox.max.y - scaledBox.min.y) / 2;
+      object.scale.setScalar(1.7 / (box.getSize(new THREE.Vector3()).y || 1));
+      const sBox = new THREE.Box3().setFromObject(object);
+      object.position.sub(sBox.getCenter(new THREE.Vector3()));
+      object.position.y += (sBox.max.y - sBox.min.y) / 2;
 
       const rawMats = [];
-      object.traverse((child) => {
-        if (child.isMesh) {
-          // 頂点カラーによる緑・ピンク化を防止
-          if (child.geometry && child.geometry.attributes.color) {
-            child.geometry.deleteAttribute('color');
+      object.traverse((node) => {
+        if (!node.isMesh) return;
+        if (node.geometry?.attributes.color) node.geometry.deleteAttribute('color');
+
+        const mats = Array.isArray(node.material) ? node.material : [node.material];
+        mats.forEach((mat) => {
+          if (!mat || rawMats.includes(mat)) return;
+          rawMats.push(mat);
+
+          // まつげ等の透過専用部位以外は透過を無効化し、腕・首の肌消えを防止
+          const isAlpha = /(alpha|lash|trans)/i.test(mat.name || '');
+          mat.vertexColors = false;
+          mat.side = THREE.DoubleSide;
+          mat.wireframe = state.wire;
+          mat.transparent = isAlpha;
+          mat.alphaTest = isAlpha ? 0.35 : 0;
+
+          if (mat.map && !/(_n|_m|_orm|normal|mask)/i.test(mat.map.name || '')) {
+            mat.map.colorSpace = THREE.SRGBColorSpace;
+            mat.color.setHex(0xffffff);
+          } else {
+            mat.map = null;
+            mat.color.setHex(0xe2e8f0);
           }
-          const mats = Array.isArray(child.material) ? child.material : [child.material];
-          mats.forEach((mat) => {
-            if (!mat || rawMats.includes(mat)) return;
-            rawMats.push(mat);
-
-            mat.vertexColors = false;
-            mat.side = THREE.DoubleSide;
-            mat.wireframe = isWireframe;
-
-            // LoadingManager経由でカラーテクスチャが既に読み込まれているか確認
-            const mapSrc = (mat.map?.image?.src || mat.map?.name || '').toLowerCase();
-            const isMaskOrNormal = /(_n|_m|_orm|normal|mask)/i.test(mat.map?.name || '');
-            if (mat.map && !isMaskOrNormal) {
-              mat.map.colorSpace = THREE.SRGBColorSpace;
-              mat.color.setHex(0xffffff);
-              mat.alphaTest = 0.4;
-              mat.needsUpdate = true;
-            } else {
-              mat.map = null;
-              mat.color.setHex(0xe2e8f0);
-            }
-          });
-        }
+          mat.needsUpdate = true;
+        });
       });
 
       scene.add(object);
-
-      const prefix = getCommonPrefix(rawMats.map(m => m.name || ''));
-      const grid = document.getElementById('buttons-grid');
-      grid.innerHTML = '';
-
-      rawMats.forEach((mat, idx) => {
-        const info = formatPartLabel(mat.name, idx, prefix);
-        materialList.push({
-          mat,
-          label: info.label,
-          keyword: info.keyword,
-          rawName: (mat.name || '').toLowerCase()
-        });
-
-        const btn = document.createElement('button');
-        btn.className = 'part-btn';
-        btn.textContent = info.label;
-        btn.addEventListener('click', () => {
-          mat.visible = !mat.visible;
-          btn.classList.toggle('off', !mat.visible);
-          updatePartsCounter();
-        });
-        grid.appendChild(btn);
-      });
-
-      // 未割り当てのマテリアルに対してファイル名から追加で自動マッチング
-      const autoMatchedCount = autoAssignRemainingTextures();
-      updateManualSelectors();
-      updatePartsCounter();
-
-      statusBadge.textContent =
-        `読込完了: ${fileName}（画像 ${loadedImageEntries.length}枚 / ${autoMatchedCount}/${materialList.length}部位にテクスチャ適用）`;
+      buildUI(rawMats);
+      const matched = assignTextures();
+      updateCounter();
+      setStatus(`読込完了: ${fileName}（画像 ${state.textures.length}枚 / ${matched}/${state.parts.length}部位適用）`);
     }
 
-    function autoAssignRemainingTextures() {
+    function assignTextures() {
       const loader = new THREE.TextureLoader();
+      const colors = state.textures.filter(t => !/(_n|_m|_e|_orm|normal|mask|rough|metal|ao|s)$/i.test(t.base));
+      const normals = state.textures.filter(t => /(_n|_normal|_nrm)$/i.test(t.base));
+      const emissives = state.textures.filter(t => /(_e|_emissive|_emit)$/i.test(t.base));
 
-      // カラー画像・法線・発光を分類
-      const colorImgs = [];
-      const normalImgs = [];
-      const emissiveImgs = [];
-
-      loadedImageEntries.forEach(entry => {
-        if (/(_n|_normal|_nrm)$/i.test(entry.base)) {
-          normalImgs.push(entry);
-        } else if (/(_e|_emissive|_emit)$/i.test(entry.base)) {
-          emissiveImgs.push(entry);
-        } else if (/(_m|_mask|_orm|_rough|_metal|_ao|_s)$/i.test(entry.base)) {
-          // マスク系は除外
-        } else {
-          colorImgs.push(entry);
-        }
-      });
-
-      let applied = 0;
-
-      materialList.forEach(({ mat, keyword, rawName }) => {
-        // すでにFBXLoader経由でmapが入っている場合もカウント
+      let count = 0;
+      state.parts.forEach(({ mat, key, raw }) => {
         if (mat.map) {
-          applied++;
-        } else if (colorImgs.length > 0) {
-          // 1. マテリアル名全体 or キーワードで検索（_D / _BC / _Color 優先）
-          const searchKeys = [rawName.replace(/^mi_/i, ''), keyword].filter(k => k && k.length >= 2);
-          let match = colorImgs.find(img =>
-            searchKeys.some(k => img.base.includes(k)) && /(_d|_bc|_albedo|_color|_diff|_main)/i.test(img.base)
-          );
-          if (!match) {
-            match = colorImgs.find(img => searchKeys.some(k => img.base.includes(k)));
-          }
-          // 2. 部位名を含まない共通テクスチャ（キャラ全体1枚アトラス等）へのフォールバック
-          if (!match) {
-            const commonAtlas = colorImgs.find(img =>
-              /(_d|_bc|_albedo|_color|_diff)$/i.test(img.base) &&
-              !/(bangs|hair|face|eye|up|down|cloth|weapon|acc)/i.test(img.base)
-            );
-            if (commonAtlas) match = commonAtlas;
-          }
-          if (!match && colorImgs.length === 1) {
-            match = colorImgs[0];
-          }
-
-          if (match) {
-            const tex = loader.load(match.url);
+          count++;
+        } else if (colors.length) {
+          const keys = [raw.replace(/^mi_/i, ''), key].filter(k => k.length >= 2);
+          const hit = colors.find(t => keys.some(k => t.base.includes(k)) && /(_d|_bc|_albedo|_color|_diff)/i.test(t.base))
+                   || colors.find(t => keys.some(k => t.base.includes(k)))
+                   || (colors.length === 1 ? colors[0] : null);
+          if (hit) {
+            const tex = loader.load(hit.url);
             tex.colorSpace = THREE.SRGBColorSpace;
             mat.map = tex;
             mat.color.setHex(0xffffff);
-            mat.alphaTest = 0.4;
             mat.needsUpdate = true;
-            applied++;
+            count++;
           }
         }
+        const nHit = normals.find(t => t.base.includes(key));
+        if (nHit && !mat.normalMap) { mat.normalMap = loader.load(nHit.url); mat.needsUpdate = true; }
 
-        // 法線・発光マップの補助適用
-        if (keyword) {
-          const nMatch = normalImgs.find(img => img.base.includes(keyword));
-          if (nMatch && !mat.normalMap) {
-            mat.normalMap = loader.load(nMatch.url);
-            mat.needsUpdate = true;
-          }
-          const eMatch = emissiveImgs.find(img => img.base.includes(keyword));
-          if (eMatch && !mat.emissiveMap) {
-            const eTex = loader.load(eMatch.url);
-            eTex.colorSpace = THREE.SRGBColorSpace;
-            mat.emissiveMap = eTex;
-            mat.emissive.setHex(0xffffff);
-            mat.emissiveIntensity = 0.8;
-            mat.needsUpdate = true;
-          }
+        const eHit = emissives.find(t => t.base.includes(key));
+        if (eHit && !mat.emissiveMap) {
+          const tex = loader.load(eHit.url);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          mat.emissiveMap = tex;
+          mat.emissive.setHex(0xffffff);
+          mat.emissiveIntensity = 0.8;
+          mat.needsUpdate = true;
         }
       });
-
-      return applied;
+      return count;
     }
 
-    // 手動テクスチャ指定用のプルダウン更新
-    function updateManualSelectors() {
-      const box = document.getElementById('manual-tex-box');
-      if (!materialList.length || !loadedImageEntries.length) {
-        box.style.display = 'none';
-        return;
+    function buildUI(rawMats) {
+      const list = $('part-list');
+      const selPart = $('sel-part');
+      const selTex = $('sel-tex');
+      list.innerHTML = selPart.innerHTML = selTex.innerHTML = '';
+
+      rawMats.forEach((mat, idx) => {
+        const { label, key } = parsePartInfo(mat.name, idx);
+        state.parts.push({ mat, label, key, raw: (mat.name || '').toLowerCase() });
+
+        const btn = document.createElement('button');
+        btn.className = 'part-btn';
+        btn.textContent = label;
+        btn.onclick = () => {
+          mat.visible = !mat.visible;
+          btn.classList.toggle('off', !mat.visible);
+          updateCounter();
+        };
+        list.appendChild(btn);
+
+        selPart.add(new Option(label, idx));
+      });
+
+      state.textures.forEach((t, idx) => selTex.add(new Option(t.name, idx)));
+      $('manual-box').style.display = state.parts.length && state.textures.length ? 'block' : 'none';
+    }
+
+    function updateCounter() {
+      const on = state.parts.filter(p => p.mat.visible).length;
+      $('part-count').textContent = state.parts.length ? `表示中: ${on} / ${state.parts.length}` : '未読込';
+    }
+
+    // 各種イベント登録
+    $('in-zip').onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      if (!f.name.toLowerCase().endsWith('.zip')) {
+        return loadAssets([{ name: f.name, size: f.size, getUrl: async () => URL.createObjectURL(f) }]);
       }
-      box.style.display = 'block';
-
-      const partSel = document.getElementById('manual-part-select');
-      const imgSel = document.getElementById('manual-img-select');
-      partSel.innerHTML = '';
-      imgSel.innerHTML = '';
-
-      materialList.forEach((item, idx) => {
-        const opt = document.createElement('option');
-        opt.value = idx;
-        opt.textContent = item.label;
-        partSel.appendChild(opt);
+      setStatus(`ZIP解凍中: ${f.name}...`);
+      const zip = await window.JSZip.loadAsync(f);
+      const entries = [];
+      zip.forEach((path, entry) => {
+        if (!entry.dir) entries.push({
+          name: path,
+          size: entry._data?.uncompressedSize || 0,
+          getUrl: async () => URL.createObjectURL(await entry.async('blob'))
+        });
       });
+      await loadAssets(entries);
+    };
 
-      loadedImageEntries.forEach((img, idx) => {
-        const opt = document.createElement('option');
-        opt.value = idx;
-        opt.textContent = img.name;
-        imgSel.appendChild(opt);
-      });
-    }
+    const handleMulti = (e) => {
+      const files = Array.from(e.target.files);
+      if (files.length) loadAssets(files.map(f => ({ name: f.webkitRelativePath || f.name, size: f.size, getUrl: async () => URL.createObjectURL(f) })));
+    };
+    $('in-dir').onchange = handleMulti;
+    $('in-files').onchange = handleMulti;
 
-    document.getElementById('manual-apply-btn').addEventListener('click', () => {
-      const pIdx = parseInt(document.getElementById('manual-part-select').value, 10);
-      const iIdx = parseInt(document.getElementById('manual-img-select').value, 10);
-      const item = materialList[pIdx];
-      const img = loadedImageEntries[iIdx];
-      if (!item || !img) return;
-
-      const tex = new THREE.TextureLoader().load(img.url);
+    $('btn-apply').onclick = () => {
+      const part = state.parts[$('sel-part').value];
+      const texInfo = state.textures[$('sel-tex').value];
+      if (!part || !texInfo) return;
+      const tex = new THREE.TextureLoader().load(texInfo.url);
       tex.colorSpace = THREE.SRGBColorSpace;
-      item.mat.map = tex;
-      item.mat.color.setHex(0xffffff);
-      item.mat.needsUpdate = true;
-      statusBadge.textContent = `「${item.label}」に ${img.name} を適用しました`;
-    });
+      part.mat.map = tex;
+      part.mat.color.setHex(0xffffff);
+      part.mat.needsUpdate = true;
+      setStatus(`「${part.label}」に ${texInfo.name} を適用`);
+    };
 
-    function updatePartsCounter() {
-      const total = materialList.length;
-      const visible = materialList.filter(item => item.mat.visible).length;
-      document.getElementById('parts-count').textContent =
-        total ? `表示中: ${visible} / ${total} パーツ` : 'パーツ未読込';
-    }
+    $('btn-reset').onclick = () => {
+      state.parts.forEach(p => { p.mat.visible = true; });
+      document.querySelectorAll('.part-btn').forEach(b => b.classList.remove('off'));
+      updateCounter();
+    };
 
-    // 入力1: ZIPファイル または 単体モデルファイル
-    document.getElementById('zip-model-input').addEventListener('change', async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-
-      if (file.name.toLowerCase().endsWith('.zip')) {
-        statusBadge.textContent = `ZIPを解凍中: ${file.name}...`;
-        try {
-          const zip = await window.JSZip.loadAsync(file);
-          const vFiles = [];
-          zip.forEach((relativePath, zipEntry) => {
-            if (!zipEntry.dir) {
-              vFiles.push({
-                name: relativePath,
-                size: zipEntry._data?.uncompressedSize || 0,
-                getBlobUrl: async () => {
-                  const blob = await zipEntry.async('blob');
-                  return URL.createObjectURL(blob);
-                }
-              });
-            }
-          });
-          await processVirtualFiles(vFiles);
-        } catch (err) {
-          statusBadge.textContent = 'ZIPの読み込みに失敗しました（ファイル形式を確認してください）';
-        }
-      } else {
-        await processVirtualFiles([{
-          name: file.name,
-          size: file.size,
-          getBlobUrl: async () => URL.createObjectURL(file)
-        }]);
-      }
-    });
-
-    // 入力2: フォルダ一括選択
-    document.getElementById('folder-input').addEventListener('change', async (e) => {
-      const files = Array.from(e.target.files);
-      if (!files.length) return;
-      const vFiles = files.map(f => ({
-        name: f.webkitRelativePath || f.name,
-        size: f.size,
-        getBlobUrl: async () => URL.createObjectURL(f)
-      }));
-      await processVirtualFiles(vFiles);
-    });
-
-    // 入力3: 複数ファイル一括選択（標準ファイラー起動）
-    document.getElementById('files-input').addEventListener('change', async (e) => {
-      const files = Array.from(e.target.files);
-      if (!files.length) return;
-      const vFiles = files.map(f => ({
-        name: f.name,
-        size: f.size,
-        getBlobUrl: async () => URL.createObjectURL(f)
-      }));
-      await processVirtualFiles(vFiles);
-    });
-
-    // すべて表示リセット
-    document.getElementById('reset-parts-btn').addEventListener('click', () => {
-      materialList.forEach(({ mat }) => { mat.visible = true; });
-      document.querySelectorAll('.part-btn').forEach(btn => btn.classList.remove('off'));
-      updatePartsCounter();
-    });
-
-    // タブ切り替え
-    document.querySelectorAll('.tab-btn').forEach(tab => {
-      tab.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
-        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.onclick = () => {
+        document.querySelectorAll('.tab, .pane').forEach(el => el.classList.remove('active'));
         tab.classList.add('active');
-        document.getElementById(tab.dataset.tab).classList.add('active');
-      });
+        $(tab.dataset.pane).classList.add('active');
+      };
     });
 
-    // カメラ視点プリセット
-    document.querySelectorAll('[data-cam]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const mode = btn.dataset.cam;
-        if (mode === 'full') {
-          goalCamPos.set(0, 0.95, 2.7);
-          goalTarget.set(0, 0.85, 0);
-        } else if (mode === 'face') {
-          goalCamPos.set(0, 1.48, 0.78);
-          goalTarget.set(0, 1.46, 0);
-        } else if (mode === 'back') {
-          goalCamPos.set(0, 0.95, -2.7);
-          goalTarget.set(0, 0.85, 0);
-        }
-        camLerpActive = true;
-      });
+    const VIEWS = {
+      full: [[0, 0.95, 2.7], [0, 0.85, 0]],
+      face: [[0, 1.48, 0.78], [0, 1.46, 0]],
+      back: [[0, 0.95, -2.7], [0, 0.85, 0]]
+    };
+    document.querySelectorAll('[data-view]').forEach(btn => {
+      btn.onclick = () => {
+        const [p, t] = VIEWS[btn.dataset.view];
+        camGoal.pos.set(...p);
+        camGoal.target.set(...t);
+        state.lerping = true;
+      };
     });
 
-    // ワイヤーフレーム切替
-    const solidBtn = document.getElementById('mode-solid');
-    const wireBtn = document.getElementById('mode-wire');
-    function setWireframe(enable) {
-      isWireframe = enable;
-      solidBtn.classList.toggle('active', !enable);
-      wireBtn.classList.toggle('active', enable);
-      materialList.forEach(({ mat }) => {
-        mat.wireframe = enable;
-        mat.needsUpdate = true;
-      });
-    }
-    solidBtn.addEventListener('click', () => setWireframe(false));
-    wireBtn.addEventListener('click', () => setWireframe(true));
+    const toggleWire = (on) => {
+      state.wire = on;
+      $('mode-solid').classList.toggle('active', !on);
+      $('mode-wire').classList.toggle('active', on);
+      state.parts.forEach(p => { p.mat.wireframe = on; p.mat.needsUpdate = true; });
+    };
+    $('mode-solid').onclick = () => toggleWire(false);
+    $('mode-wire').onclick = () => toggleWire(true);
 
-    // 背景テーマ切替
     document.querySelectorAll('[data-bg]').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.onclick = () => {
         document.querySelectorAll('[data-bg]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         scene.background = new THREE.Color(btn.dataset.bg);
-      });
+      };
     });
 
-    // ライト明るさ・角度スライダー
-    document.getElementById('light-intensity').addEventListener('input', (e) => {
-      const val = parseFloat(e.target.value);
-      dirLight.intensity = val;
-      ambientLight.intensity = val * 0.8;
-      document.getElementById('light-val').textContent = val.toFixed(1);
-    });
-    document.getElementById('light-angle').addEventListener('input', (e) => {
-      const deg = parseFloat(e.target.value);
-      const rad = (deg * Math.PI) / 180;
-      dirLight.position.set(Math.sin(rad) * 3.5, 4, Math.cos(rad) * 3.5);
-      document.getElementById('angle-val').textContent = `${deg}°`;
-    });
+    $('rng-light').oninput = (e) => {
+      const v = +e.target.value;
+      keyLight.intensity = v;
+      ambient.intensity = v * 0.8;
+      $('val-light').textContent = v.toFixed(1);
+    };
+    $('rng-angle').oninput = (e) => {
+      const deg = +e.target.value;
+      const rad = deg * Math.PI / 180;
+      keyLight.position.set(Math.sin(rad) * 3.5, 4, Math.cos(rad) * 3.5);
+      $('val-angle').textContent = `${deg}°`;
+    };
 
-    // UI非表示・スクリーンショット保存
-    document.getElementById('hide-ui-btn').addEventListener('click', () => {
-      document.body.classList.add('ui-hidden');
-    });
-    document.getElementById('restore-ui-btn').addEventListener('click', () => {
-      document.body.classList.remove('ui-hidden');
-    });
-    document.getElementById('shot-btn').addEventListener('click', () => {
+    $('btn-hide').onclick = () => document.body.classList.add('ui-hidden');
+    $('show-ui-btn').onclick = () => document.body.classList.remove('ui-hidden');
+    $('btn-shot').onclick = () => {
       renderer.render(scene, camera);
-      const link = document.createElement('a');
-      link.download = `3d_viewer_${Date.now()}.png`;
-      link.href = renderer.domElement.toDataURL('image/png');
-      link.click();
-    });
+      const a = document.createElement('a');
+      a.download = `costume_${Date.now()}.png`;
+      a.href = renderer.domElement.toDataURL('image/png');
+      a.click();
+    };
 
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
       camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setSize(innerWidth, innerHeight);
     });
 
-    function animate() {
-      requestAnimationFrame(animate);
-      if (camLerpActive) {
-        camera.position.lerp(goalCamPos, 0.12);
-        controls.target.lerp(goalTarget, 0.12);
-        if (camera.position.distanceTo(goalCamPos) < 0.01) {
-          camLerpActive = false;
-        }
+    (function loop() {
+      requestAnimationFrame(loop);
+      if (state.lerping) {
+        camera.position.lerp(camGoal.pos, 0.12);
+        controls.target.lerp(camGoal.target, 0.12);
+        if (camera.position.distanceTo(camGoal.pos) < 0.01) state.lerping = false;
       }
       controls.update();
       renderer.render(scene, camera);
-    }
-    animate();
+    })();
   </script>
 </body>
 </html>
