@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>3D 着せ替えビューア</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #1a1c23;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+    }
+    /* 上部メニュー */
+    #top-bar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .file-btn {
+      pointer-events: auto;
+      background: #4f7df3;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    }
+    input[type="file"] {
+      display: none;
+    }
+    /* 下部パーツ切り替えパネル */
+    #parts-panel {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      max-height: 32vh;
+      background: rgba(20, 22, 28, 0.88);
+      backdrop-filter: blur(8px);
+      padding: 12px;
+      box-sizing: border-box;
+      overflow-y: auto;
+      border-top: 1px solid rgba(255,255,255,0.12);
+      z-index: 10;
+    }
+    #parts-title {
+      font-size: 12px;
+      color: #aaa;
+      margin-bottom: 8px;
+    }
+    #buttons-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .part-btn {
+      background: #2f3545;
+      color: #fff;
+      border: 1px solid #4f7df3;
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .part-btn.off {
+      background: #1c1f26;
+      color: #777;
+      border-color: #444;
+      text-decoration: line-through;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="top-bar">
+    <label class="file-btn">
+      モデルを選択 (.glb / .fbx)
+      <input type="file" id="model-input" accept=".glb,.gltf,.fbx" />
+    </label>
+  </div>
+
+  <div id="canvas-container"></div>
+
+  <div id="parts-panel">
+    <div id="parts-title">パーツ一覧（タップで表示 / 非表示を切り替え）</div>
+    <div id="buttons-grid">モデルを読み込むとここにパーツが表示されます</div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+
+    // シーン・カメラ・レンダラー設定
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1a1c23);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 1.2, 3);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    // ライト設定
+    const ambientLight = new THREE.AmbientLight(0xffffff, 1.4);
+    scene.add(ambientLight);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.8);
+    dirLight.position.set(2, 4, 3);
+    scene.add(dirLight);
+
+    // タッチ操作（回転・ズーム）
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0.9, 0);
+    controls.enableDamping = true;
+
+    let currentModel = null;
+
+    // モデルのサイズ自動調整＆パーツボタン生成
+    function setupModel(object) {
+      if (currentModel) scene.remove(currentModel);
+      currentModel = object;
+
+      // 高さを約1.7mに正規化して中央配置
+      const box = new THREE.Box3().setFromObject(object);
+      const size = box.getSize(new THREE.Vector3());
+      const scale = 1.7 / (size.y || 1);
+      object.scale.setScalar(scale);
+
+      const scaledBox = new THREE.Box3().setFromObject(object);
+      const center = scaledBox.getCenter(new THREE.Vector3());
+      object.position.sub(center);
+      object.position.y += (scaledBox.max.y - scaledBox.min.y) / 2;
+
+      scene.add(object);
+
+      // メッシュ一覧を取得してボタン生成
+      const grid = document.getElementById('buttons-grid');
+      grid.innerHTML = '';
+      let count = 0;
+
+      object.traverse((child) => {
+        if (child.isMesh) {
+          count++;
+          const btn = document.createElement('button');
+          btn.className = 'part-btn';
+          btn.textContent = child.name || `パーツ_${count}`;
+          btn.addEventListener('click', () => {
+            child.visible = !child.visible;
+            btn.classList.toggle('off', !child.visible);
+          });
+          grid.appendChild(btn);
+        }
+      });
+
+      if (count === 0) {
+        grid.textContent = '切り替え可能なメッシュが見つかりませんでした。';
+      }
+    }
+
+    // ファイル選択時の読み込み処理
+    document.getElementById('model-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const url = URL.createObjectURL(file);
+      const ext = file.name.split('.').pop().toLowerCase();
+
+      if (ext === 'glb' || ext === 'gltf') {
+        new GLTFLoader().load(url, (gltf) => setupModel(gltf.scene));
+      } else if (ext === 'fbx') {
+        new FBXLoader().load(url, (fbx) => setupModel(fbx));
+      }
+    });
+
+    // リサイズ対応
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // 描画ループ
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
