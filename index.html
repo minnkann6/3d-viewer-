@@ -36,12 +36,13 @@
     .tabs { display: flex; border-bottom: 1px solid var(--border); }
     .tab { flex: 1; background: none; border: none; color: var(--sub); padding: 11px 0; font-size: 12px; font-weight: 700; cursor: pointer; border-bottom: 2px solid transparent; }
     .tab.active { color: #fff; border-bottom-color: var(--accent); }
-    .pane { display: none; padding: 12px; max-height: 34vh; overflow-y: auto; }
+    .pane { display: none; padding: 12px; max-height: 36vh; overflow-y: auto; }
     .pane.active { display: block; }
 
     .subbar { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 11px; color: var(--sub); }
     .chip { background: #262c3a; color: #e2e8f0; border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; font-size: 11px; cursor: pointer; white-space: nowrap; }
     .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+    .chip.auto { background: #0f766e; border-color: #14b8a6; color: #fff; font-weight: 700; }
     .chip.danger { background: #7f1d1d; border-color: #991b1b; color: #fecaca; }
 
     #part-list { display: flex; flex-wrap: wrap; gap: 7px; }
@@ -51,8 +52,8 @@
     details { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 8px; font-size: 11px; color: var(--sub); }
     .manual-row { display: flex; gap: 6px; margin-top: 8px; }
     select { flex: 1; background: #1e222d; color: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 6px; font-size: 11px; min-width: 0; }
-    .slider-row { margin-bottom: 9px; }
-    .slider-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--sub); margin-bottom: 3px; }
+    .slider-row { margin-bottom: 8px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--sub); margin-bottom: 2px; }
     input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -88,7 +89,7 @@
   <div id="panel">
     <div class="tabs">
       <button class="tab active" data-pane="pane-parts">着せ替え</button>
-      <button class="tab" data-pane="pane-fit">位置調整</button>
+      <button class="tab" data-pane="pane-fit">自動・位置調整</button>
       <button class="tab" data-pane="pane-cam">カメラ</button>
       <button class="tab" data-pane="pane-env">環境</button>
     </div>
@@ -111,27 +112,38 @@
       </details>
     </div>
 
-    <!-- タブ2: 位置・サイズ調整 -->
+    <!-- タブ2: 自動・位置調整 -->
     <div id="pane-fit" class="pane">
       <div class="subbar">
-        <span id="fit-target">調整対象: 未読込</span>
-        <button class="chip" id="btn-reset-fit">初期位置に戻す</button>
+        <span id="fit-target">対象: 未読込</span>
+        <div class="group">
+          <button class="chip auto" id="btn-auto-fit">✨ 自動合わせ</button>
+          <button class="chip" id="btn-reset-fit">リセット</button>
+        </div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>ベース腕の開き角度 (A↔Tポーズ)</span><span id="val-arm">0°</span></div>
+        <input type="range" id="rng-arm" min="-35" max="65" step="1" value="0" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>衣装の膨らみ (貫通防止)</span><span id="val-inflate">0 mm</span></div>
+        <input type="range" id="rng-inflate" min="-15" max="45" step="1" value="0" />
       </div>
       <div class="slider-row">
         <div class="slider-head"><span>サイズ (拡大率)</span><span id="val-scale">1.00x</span></div>
-        <input type="range" id="rng-scale" min="0.1" max="2.5" step="0.02" value="1.0" />
+        <input type="range" id="rng-scale" min="0.2" max="2.2" step="0.02" value="1.0" />
       </div>
       <div class="slider-row">
         <div class="slider-head"><span>上下位置 (Y)</span><span id="val-y">0.00</span></div>
-        <input type="range" id="rng-y" min="-1.2" max="1.2" step="0.01" value="0" />
+        <input type="range" id="rng-y" min="-1.0" max="1.0" step="0.01" value="0" />
       </div>
       <div class="slider-row">
         <div class="slider-head"><span>前後位置 (Z)</span><span id="val-z">0.00</span></div>
-        <input type="range" id="rng-z" min="-0.8" max="0.8" step="0.01" value="0" />
+        <input type="range" id="rng-z" min="-0.6" max="0.6" step="0.01" value="0" />
       </div>
       <div class="slider-row">
         <div class="slider-head"><span>左右位置 (X)</span><span id="val-x">0.00</span></div>
-        <input type="range" id="rng-x" min="-0.8" max="0.8" step="0.01" value="0" />
+        <input type="range" id="rng-x" min="-0.6" max="0.6" step="0.01" value="0" />
       </div>
     </div>
 
@@ -201,23 +213,15 @@
     controls.target.set(0, 0.85, 0);
     controls.enableDamping = true;
 
-    // layers: [{ name, wrapper, parts, textures, tf: { scale, x, y, z } }]
-    const state = { layers: [], activeIdx: 0, wire: false, lerping: false };
+    const state = { layers: [], activeIdx: 0, wire: false, lerping: false, armDeg: 0 };
     const camGoal = { pos: new THREE.Vector3(), target: new THREE.Vector3() };
     controls.addEventListener('start', () => { state.lerping = false; });
 
     const PART_LABELS = [
-      [/bangs/i, '前髪', 'bangs'],
-      [/hair/i, '後ろ髪', 'hair'],
-      [/face/i, '顔・肌', 'face'],
-      [/eye/i, '瞳', 'eye'],
-      [/alpha|lash/i, 'まつげ・透過', 'alpha'],
-      [/up|upper|top/i, 'トップス', 'up'],
-      [/down|lower|bottom/i, 'ボトムス', 'down'],
-      [/cloth|cloak|cape/i, 'マント・装飾', 'cloth'],
-      [/body|skin/i, '素体', 'body'],
-      [/acc/i, 'アクセサリー', 'acc'],
-      [/weapon|sword/i, '武器', 'weapon']
+      [/bangs/i, '前髪', 'bangs'], [/hair/i, '後ろ髪', 'hair'], [/face/i, '顔・肌', 'face'],
+      [/eye/i, '瞳', 'eye'], [/alpha|lash/i, 'まつげ・透過', 'alpha'], [/up|upper|top/i, 'トップス', 'up'],
+      [/down|lower|bottom/i, 'ボトムス', 'down'], [/cloth|cloak|cape/i, 'マント・装飾', 'cloth'],
+      [/body|skin/i, '素体', 'body'], [/acc/i, 'アクセサリー', 'acc'], [/weapon|sword/i, '武器', 'weapon']
     ];
 
     function parsePartInfo(rawName, idx) {
@@ -226,6 +230,123 @@
         if (regex.test(clean)) return { label, key };
       }
       return { label: clean, key: clean.toLowerCase() };
+    }
+
+    // 上腕ボーンの自動検出と開閉回転軸プローブ
+    function detectArmRigs(root) {
+      const rigs = [];
+      root.updateMatrixWorld(true);
+      root.traverse((obj) => {
+        if (!obj.isBone) return;
+        const n = obj.name;
+        const isUpperArm = /(upperarm|arm_l|arm_r|l_arm|r_arm|arm\.l|arm\.r|lupperarm|rupperarm)/i.test(n)
+                        && !/(twist|fore|elbow|hand|finger|clavicle|shoulder)/i.test(n);
+        if (!isUpperArm) return;
+
+        const isLeft = /(^l_|_l$|_l_|left|lupper|arm\.l)/i.test(n);
+        const child = obj.children.find(c => c.isBone) || obj;
+        const baseRot = obj.rotation.clone();
+        const p0 = new THREE.Vector3(), c0 = new THREE.Vector3();
+        obj.getWorldPosition(p0);
+        child.getWorldPosition(c0);
+
+        // X/Y/Zの各軸をわずかに回して、最も腕を上下外側に開く軸と符号を特定
+        let bestAxis = 'z', bestSign = 1, bestScore = -999;
+        for (const axis of ['x', 'y', 'z']) {
+          for (const sign of [1, -1]) {
+            obj.rotation.copy(baseRot);
+            obj.rotation[axis] += 0.15 * sign;
+            obj.updateMatrixWorld(true);
+            const c1 = new THREE.Vector3();
+            child.getWorldPosition(c1);
+            const dy = c1.y - c0.y;
+            const dx = (c1.x - c0.x) * (isLeft ? 1 : -1);
+            const dz = Math.abs(c1.z - c0.z);
+            const score = dy * 2.0 + dx - dz * 1.2;
+            if (score > bestScore) { bestScore = score; bestAxis = axis; bestSign = sign; }
+          }
+        }
+        obj.rotation.copy(baseRot);
+        obj.updateMatrixWorld(true);
+
+        // 現在の腕の基準角度（水平=0°、下向き=マイナス）
+        const restDeg = THREE.MathUtils.radToDeg(Math.atan2(c0.y - p0.y, Math.abs(c0.x - p0.x) || 0.01));
+        rigs.push({ bone: obj, baseRot, axis: bestAxis, sign: bestSign, restDeg });
+      });
+      return rigs;
+    }
+
+    function setBaseArmAngle(deg) {
+      state.armDeg = deg;
+      $('rng-arm').value = deg;
+      $('val-arm').textContent = `${deg > 0 ? '+' : ''}${Math.round(deg)}°`;
+      const base = state.layers[0];
+      if (!base?.armRigs?.length) return;
+      const rad = THREE.MathUtils.degToRad(deg);
+      base.armRigs.forEach(r => {
+        r.bone.rotation.copy(r.baseRot);
+        r.bone.rotation[r.axis] += rad * r.sign;
+      });
+    }
+
+    // 衣装メッシュから袖の開き角度と外形寸法を自動評価してフィット
+    function autoEvaluateAndFit(targetLayer) {
+      const base = state.layers[0];
+      if (!base || !targetLayer || targetLayer === base) return;
+
+      // 一旦初期スケール1.0に戻して純粋な形状を計測
+      targetLayer.wrapper.scale.setScalar(1);
+      targetLayer.wrapper.position.set(0, 0, 0);
+      targetLayer.wrapper.updateMatrixWorld(true);
+
+      const box = new THREE.Box3().setFromObject(targetLayer.wrapper);
+      const size = box.getSize(new THREE.Vector3());
+      const hasHead = targetLayer.parts.some(p => /(face|head|hair|eye|mouth)/i.test(p.raw));
+
+      let autoScale = 1.0;
+      let autoY = 0;
+
+      if (!hasHead) {
+        // 頭部がない衣装単体の場合、縦横比から全身ドレスかトップスかを自動判定
+        const ratio = size.y / (size.x || 1);
+        const targetH = ratio > 1.05 ? 1.32 : 0.56;
+        autoScale = targetH / (size.y || 1);
+        // 衣装の襟元（上端）をベースキャラの首元（Y=1.43m）に自動配置
+        autoY = 1.43 - (box.max.y * autoScale);
+      }
+
+      targetLayer.tf = { scale: +autoScale.toFixed(2), x: 0, y: +autoY.toFixed(2), z: 0, inflate: targetLayer.tf.inflate || 0 };
+      targetLayer.wrapper.scale.setScalar(targetLayer.tf.scale);
+      targetLayer.wrapper.position.set(0, targetLayer.tf.y, 0);
+      targetLayer.wrapper.updateMatrixWorld(true);
+
+      // 袖（肩高さの外側頂点）の傾斜角度を自動評価
+      let sumAngle = 0, count = 0;
+      const v = new THREE.Vector3();
+      targetLayer.wrapper.traverse((node) => {
+        if (!node.isMesh || !node.geometry) return;
+        const pos = node.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i += 3) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(node.matrixWorld);
+          if (v.y > 1.12 && v.y < 1.50 && Math.abs(v.x) > 0.24) {
+            const deg = THREE.MathUtils.radToDeg(Math.atan2(v.y - 1.38, Math.abs(v.x) - 0.15));
+            sumAngle += deg;
+            count++;
+          }
+        }
+      });
+
+      let armMsg = '';
+      if (count > 10 && base.armRigs?.length) {
+        const sleeveDeg = sumAngle / count;
+        const baseRestDeg = base.armRigs.reduce((s, r) => s + r.restDeg, 0) / base.armRigs.length;
+        const deltaDeg = THREE.MathUtils.clamp(Math.round(sleeveDeg - baseRestDeg), -35, 65);
+        setBaseArmAngle(deltaDeg);
+        armMsg = `・腕角度 ${deltaDeg > 0 ? '+' : ''}${deltaDeg}°自動補正`;
+      }
+
+      renderLayerUI();
+      setStatus(`自動フィット完了（倍率 ${targetLayer.tf.scale}x / 高さ ${targetLayer.tf.y}${armMsg}）`);
     }
 
     async function loadLayer(entries, asBase) {
@@ -268,7 +389,6 @@
     }
 
     function registerLayer(object, fileName, textures, asBase) {
-      // 足元中央を(0,0,0)、高さを1.7mに正規化してGroupに格納
       const wrapper = new THREE.Group();
       const box = new THREE.Box3().setFromObject(object);
       object.scale.setScalar(1.7 / (box.getSize(new THREE.Vector3()).y || 1));
@@ -278,9 +398,18 @@
       wrapper.add(object);
 
       const rawMats = [];
+      const meshes = [];
       object.traverse((node) => {
         if (!node.isMesh) return;
+        meshes.push(node);
         if (node.geometry?.attributes.color) node.geometry.deleteAttribute('color');
+
+        // 膨らみ（貫通防止）調整用に初期頂点と法線を保持
+        if (node.geometry?.attributes.position) {
+          if (!node.geometry.attributes.normal) node.geometry.computeVertexNormals();
+          node.userData.origPos = new Float32Array(node.geometry.attributes.position.array);
+          node.userData.origNorm = new Float32Array(node.geometry.attributes.normal.array);
+        }
 
         const mats = Array.isArray(node.material) ? node.material : [node.material];
         mats.forEach((mat) => {
@@ -312,19 +441,22 @@
 
       const matched = assignTextures(parts, textures);
       const shortTitle = fileName.replace(/\.[^/.]+$/, '');
+      const armRigs = detectArmRigs(object);
+
+      scene.add(wrapper);
 
       if (asBase || !state.layers.length) {
         if (state.layers[0]) scene.remove(state.layers[0].wrapper);
-        state.layers[0] = { name: `ベース: ${shortTitle}`, wrapper, parts, textures, tf: { scale: 1, x: 0, y: 0, z: 0 } };
+        state.layers[0] = { name: `ベース: ${shortTitle}`, wrapper, meshes, parts, textures, armRigs, tf: { scale: 1, x: 0, y: 0, z: 0, inflate: 0 } };
         state.activeIdx = 0;
+        renderLayerUI();
+        setStatus(`ベース読込完了: ${fileName}（${matched}/${parts.length}部位テクスチャ適用）`);
       } else {
-        state.layers.push({ name: `追加${state.layers.length}: ${shortTitle}`, wrapper, parts, textures, tf: { scale: 1, x: 0, y: 0, z: 0 } });
+        const layer = { name: `追加${state.layers.length}: ${shortTitle}`, wrapper, meshes, parts, textures, armRigs, tf: { scale: 1, x: 0, y: 0, z: 0, inflate: 0 } };
+        state.layers.push(layer);
         state.activeIdx = state.layers.length - 1;
+        autoEvaluateAndFit(layer);
       }
-
-      scene.add(wrapper);
-      renderLayerUI();
-      setStatus(`読込完了: ${fileName}（${matched}/${parts.length}部位にテクスチャ適用）`);
     }
 
     function assignTextures(parts, textures) {
@@ -339,9 +471,9 @@
           count++;
         } else if (colors.length) {
           const keys = [raw.replace(/^mi_/i, ''), key].filter(k => k.length >= 2);
-          const hit = colors.find(t => keys.some(k => t.base.includes(k)) && /(_d|_bc|_albedo|_color|_diff)/i.test(t.base))
-                   || colors.find(t => keys.some(k => t.base.includes(k)))
-                   || (colors.length === 1 ? colors[0] : null);
+          const hit = (colors.length === 1 ? colors[0] : null)
+                   || colors.find(t => keys.some(k => t.base.includes(k)) && /(_d|_bc|_albedo|_color|_diff)/i.test(t.base))
+                   || colors.find(t => keys.some(k => t.base.includes(k)));
           if (hit) {
             const tex = loader.load(hit.url);
             tex.colorSpace = THREE.SRGBColorSpace;
@@ -378,7 +510,7 @@
         selLayer.add(new Option('未読込', 0));
         $('btn-del-layer').style.display = 'none';
         $('manual-box').style.display = 'none';
-        $('fit-target').textContent = '調整対象: 未読込';
+        $('fit-target').textContent = '対象: 未読込';
         return;
       }
 
@@ -402,8 +534,9 @@
       cur.textures.forEach((t, idx) => selTex.add(new Option(t.name, idx)));
       $('manual-box').style.display = cur.parts.length && cur.textures.length ? 'block' : 'none';
 
-      // 位置・サイズスライダーを現在選択中モデルの値に同期
-      $('fit-target').textContent = `調整対象: ${cur.name}`;
+      $('fit-target').textContent = `対象: ${cur.name}`;
+      $('rng-inflate').value = cur.tf.inflate || 0;
+      $('val-inflate').textContent = `${cur.tf.inflate || 0} mm`;
       $('rng-scale').value = cur.tf.scale;
       $('val-scale').textContent = `${cur.tf.scale.toFixed(2)}x`;
       $('rng-y').value = cur.tf.y;
@@ -429,6 +562,24 @@
       $('val-y').textContent = cur.tf.y.toFixed(2);
       $('val-z').textContent = cur.tf.z.toFixed(2);
       $('val-x').textContent = cur.tf.x.toFixed(2);
+    }
+
+    function applyInflate(mm) {
+      const cur = state.layers[state.activeIdx];
+      if (!cur) return;
+      cur.tf.inflate = mm;
+      $('val-inflate').textContent = `${mm} mm`;
+      // ローカルスケールを考慮して法線方向へ押し出し
+      const localOffset = (mm * 0.001) / (cur.wrapper.children[0]?.scale.x || 1);
+      cur.meshes.forEach(m => {
+        const { origPos, origNorm } = m.userData;
+        if (!origPos || !origNorm) return;
+        const arr = m.geometry.attributes.position.array;
+        for (let i = 0; i < arr.length; i++) {
+          arr[i] = origPos[i] + origNorm[i] * localOffset;
+        }
+        m.geometry.attributes.position.needsUpdate = true;
+      });
     }
 
     async function readSingleInput(file, asBase) {
@@ -466,8 +617,17 @@
       renderLayerUI();
     };
 
+    $('rng-arm').oninput = (e) => setBaseArmAngle(+e.target.value);
+    $('rng-inflate').oninput = (e) => applyInflate(+e.target.value);
     ['rng-scale', 'rng-y', 'rng-z', 'rng-x'].forEach(id => { $(id).oninput = applyTransform; });
+
+    $('btn-auto-fit').onclick = () => {
+      const target = state.activeIdx > 0 ? state.layers[state.activeIdx] : state.layers[1];
+      if (target) autoEvaluateAndFit(target);
+    };
     $('btn-reset-fit').onclick = () => {
+      setBaseArmAngle(0);
+      applyInflate(0);
       $('rng-scale').value = 1.0;
       $('rng-y').value = $('rng-z').value = $('rng-x').value = 0;
       applyTransform();
