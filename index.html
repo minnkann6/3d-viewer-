@@ -155,6 +155,7 @@
     const msg = (t) => { $('s0').textContent = t; };
     const TEMP_MODEL_CHOICES = {
       base: [
+        { label: 'Augusta (Wuthering Waves)', source: 'augusta', path: 'Augusta.fbx' },
         { label: 'Manuka', path: 'Assets/- UNBOUND - For WOMAN/FBX/MANUKA/Manuka.fbx' },
         { label: 'Hat', path: 'Assets/- UNBOUND - For WOMAN/FBX/Hat/Hat.fbx' },
         { label: 'Manuka jacket', path: 'Assets/- UNBOUND - For WOMAN/FBX/MANUKA/Manuka jacket.fbx' }
@@ -167,6 +168,17 @@
       ]
     };
     const selectedTempModels = { base: TEMP_MODEL_CHOICES.base[0], outfit: TEMP_MODEL_CHOICES.outfit[0] };
+    const AUGUSTA_ASSETS = [
+      'Augusta.fbx',
+      'Textures/T_R2T1AogusitaMd10011Alpha_D.png',
+      'Textures/T_R2T1AogusitaMd10011Bangs_D.png',
+      'Textures/T_R2T1AogusitaMd10011Cloth_D.png',
+      'Textures/T_R2T1AogusitaMd10011Down_D.png',
+      'Textures/T_R2T1AogusitaMd10011Eye_D.png',
+      'Textures/T_R2T1AogusitaMd10011Face_D.png',
+      'Textures/T_R2T1AogusitaMd10011Hair_D.png',
+      'Textures/T_R2T1AogusitaMd10011Up_D.png'
+    ];
     const sc = new T.Scene(); sc.background = new T.Color(0x1a1c23);
     const cm = new T.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 100); cm.position.set(0, 0.95, 2.7);
     const rn = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -190,15 +202,15 @@
     // ボーン検索ルール（階層順に処理）
     const BMAP = [
       ['sp', /(spine|chest)/i], ['nk', /neck/i], ['hd', /head/i],
-      ['uaL', /((?:^|[^a-z])l(?:[^a-z]|$)|left|lupper|arm\.l).*(upper.?arm|shoulder|arm)|(upper.?arm|shoulder|arm).*((?:^|[^a-z])l(?:[^a-z]|$)|left|arm\.l)/i],
-      ['uaR', /((?:^|[^a-z])r(?:[^a-z]|$)|right|rupper|arm\.r).*(upper.?arm|shoulder|arm)|(upper.?arm|shoulder|arm).*((?:^|[^a-z])r(?:[^a-z]|$)|right|arm\.r)/i],
-      ['faL', /((?:^|[^a-z])l(?:[^a-z]|$)|left|lfore|forearm\.l).*(fore.?arm|lower.?arm|elbow)|(fore.?arm|lower.?arm|elbow).*((?:^|[^a-z])l(?:[^a-z]|$)|left|forearm\.l)/i],
-      ['faR', /((?:^|[^a-z])r(?:[^a-z]|$)|right|rfore|forearm\.r).*(fore.?arm|lower.?arm|elbow)|(fore.?arm|lower.?arm|elbow).*((?:^|[^a-z])r(?:[^a-z]|$)|right|forearm\.r)/i],
-      ['thL', /((?:^|[^a-z])l(?:[^a-z]|$)|left|lthigh|thigh\.l).*thigh|thigh.*((?:^|[^a-z])l(?:[^a-z]|$)|left|thigh\.l)/i],
-      ['thR', /((?:^|[^a-z])r(?:[^a-z]|$)|right|rthigh|thigh\.r).*thigh|thigh.*((?:^|[^a-z])r(?:[^a-z]|$)|right|thigh\.r)/i],
-      ['cfL', /((?:^|[^a-z])l(?:[^a-z]|$)|left|lcalf|calf\.l).*(calf|knee|lower.?leg)|(calf|knee|lower.?leg).*((?:^|[^a-z])l(?:[^a-z]|$)|left|calf\.l)/i],
-      ['cfR', /((?:^|[^a-z])r(?:[^a-z]|$)|right|rcalf|calf\.r).*(calf|knee|lower.?leg)|(calf|knee|lower.?leg).*((?:^|[^a-z])r(?:[^a-z]|$)|right|calf\.r)/i]
+      ['uaL', /(upper.?arm|shoulder|arm)/i, 'L'], ['uaR', /(upper.?arm|shoulder|arm)/i, 'R'],
+      ['faL', /(fore.?arm|lower.?arm|elbow)/i, 'L'], ['faR', /(fore.?arm|lower.?arm|elbow)/i, 'R'],
+      ['thL', /thigh/i, 'L'], ['thR', /thigh/i, 'R'],
+      ['cfL', /(calf|knee|lower.?leg)/i, 'L'], ['cfR', /(calf|knee|lower.?leg)/i, 'R']
     ];
+    const BONE_SIDE = {
+      L: /(?:left|(?:^|[^a-z])l(?:[^a-z]|$)|l(?=(?:upper|fore|thigh|calf|shoulder|elbow|arm)))/i,
+      R: /(?:right|(?:^|[^a-z])r(?:[^a-z]|$)|r(?=(?:upper|fore|thigh|calf|shoulder|elbow|arm)))/i
+    };
     // デフォルトポーズ定義（ワールド軸 x,y,z 度数）
     const POSES = {
       orig: {},
@@ -212,9 +224,9 @@
       const list = [];
       root.traverse(o => {
         if (!o.isBone || /(twist|finger|toe|prop|case|skirt|piao|hair)/i.test(o.name)) return;
-        for (const [k, rx] of BMAP) {
+        for (const [k, rx, side] of BMAP) {
           if ((k === 'uaL' || k === 'uaR') && /(fore.?arm|lower.?arm)/i.test(o.name)) continue;
-          if (rx.test(o.name) && !list.some(x => x.k === k)) {
+          if (rx.test(o.name) && (!side || BONE_SIDE[side].test(o.name)) && !list.some(x => x.k === k)) {
             list.push({ k, b: o, q0: o.quaternion.clone() });
             break;
           }
@@ -680,6 +692,21 @@
       return entries;
     }
 
+    async function getAugustaEntries() {
+      const cacheKey = 'augusta-model-assets';
+      if (tempPackages.has(cacheKey)) return tempPackages.get(cacheKey);
+      const root = 'Augusta/Augusta (Wuthering Waves)';
+      const entries = await Promise.all(AUGUSTA_ASSETS.map(async path => {
+        const url = `./temp/${root.split('/').map(encodeURIComponent).join('/')}/${path.split('/').map(encodeURIComponent).join('/')}`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`Augustaアセットを取得できません: ${path} (${response.status})`);
+        const blob = await response.blob();
+        return { name: path, size: blob.size, getUrl: async () => URL.createObjectURL(blob) };
+      }));
+      tempPackages.set(cacheKey, entries);
+      return entries;
+    }
+
     function setupTempModelButtons() {
       for (const role of ['base', 'outfit']) {
         const container = $(`tm${role === 'base' ? '1' : '2'}`);
@@ -708,7 +735,9 @@
       try {
         msg('選択したテストモデルを読み込み中...');
         const [baseEntries, outfitEntries] = await Promise.all([
-          getTempPackage('MANUKA.unitypackage'),
+          selectedTempModels.base.source === 'augusta'
+            ? getAugustaEntries()
+            : getTempPackage('MANUKA.unitypackage'),
           getTempPackage('Sleeveless High-Neck Tight-fitting Top.unitypackage')
         ]);
         await loadEntries(baseEntries, true, { modelPath: selectedTempModels.base.path, tempRole: 'base' });
