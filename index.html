@@ -16,40 +16,56 @@
       width: 100vw;
       height: 100vh;
     }
-    /* 上部メニュー */
     #top-bar {
       position: fixed;
       top: 12px;
       left: 12px;
       right: 12px;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
+      flex-direction: column;
+      gap: 8px;
       z-index: 10;
       pointer-events: none;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
     }
     .file-btn {
       pointer-events: auto;
       background: #4f7df3;
       color: #fff;
-      padding: 10px 16px;
+      padding: 10px 14px;
       border-radius: 8px;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: bold;
       cursor: pointer;
       box-shadow: 0 2px 8px rgba(0,0,0,0.4);
     }
+    .file-btn.sub {
+      background: #384152;
+      font-weight: normal;
+    }
+    #status-badge {
+      align-self: flex-start;
+      background: rgba(20, 22, 28, 0.8);
+      color: #cbd5e1;
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
     input[type="file"] {
       display: none;
     }
-    /* 下部パーツ切り替えパネル */
     #parts-panel {
       position: fixed;
       bottom: 0;
       left: 0;
       right: 0;
-      max-height: 32vh;
-      background: rgba(20, 22, 28, 0.88);
+      max-height: 36vh;
+      background: rgba(20, 22, 28, 0.9);
       backdrop-filter: blur(8px);
       padding: 12px;
       box-sizing: border-box;
@@ -73,7 +89,7 @@
       border: 1px solid #4f7df3;
       border-radius: 20px;
       padding: 6px 14px;
-      font-size: 13px;
+      font-size: 12px;
       cursor: pointer;
       transition: 0.15s;
     }
@@ -95,17 +111,24 @@
 </head>
 <body>
   <div id="top-bar">
-    <label class="file-btn">
-      モデルを選択 (.glb / .fbx)
-      <input type="file" id="model-input" accept=".glb,.gltf,.fbx" />
-    </label>
+    <div class="btn-row">
+      <label class="file-btn">
+        フォルダーを選択して一括読み込み
+        <input type="file" id="folder-input" webkitdirectory directory multiple />
+      </label>
+      <label class="file-btn sub">
+        複数ファイル選択
+        <input type="file" id="files-input" multiple />
+      </label>
+    </div>
+    <div id="status-badge">素材フォルダーを選択してください</div>
   </div>
 
   <div id="canvas-container"></div>
 
   <div id="parts-panel">
-    <div id="parts-title">パーツ一覧（タップで表示 / 非表示を切り替え）</div>
-    <div id="buttons-grid">モデルを読み込むとここにパーツが表示されます</div>
+    <div id="parts-title">パーツ・材質一覧（タップで表示 / 非表示を切り替え）</div>
+    <div id="buttons-grid">フォルダーを読み込むとここにボタンが表示されます</div>
   </div>
 
   <script type="module">
@@ -114,8 +137,8 @@
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 
-    // シーン・カメラ・レンダラー設定
     const container = document.getElementById('canvas-container');
+    const statusBadge = document.getElementById('status-badge');
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x1a1c23);
 
@@ -125,28 +148,82 @@
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(renderer.domElement);
 
-    // ライト設定
-    const ambientLight = new THREE.AmbientLight(0xffffff, 1.4);
-    scene.add(ambientLight);
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.8);
+    scene.add(new THREE.AmbientLight(0xffffff, 1.7));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
     dirLight.position.set(2, 4, 3);
     scene.add(dirLight);
 
-    // タッチ操作（回転・ズーム）
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(0, 0.9, 0);
     controls.enableDamping = true;
 
     let currentModel = null;
 
-    // モデルのサイズ自動調整＆パーツボタン生成
-    function setupModel(object) {
+    function handleBatchFiles(fileList) {
+      const files = Array.from(fileList);
+      if (!files.length) return;
+
+      // 3Dモデルファイルを検索（.glb / .gltf / .fbx）
+      const modelFiles = files.filter(f => /\.(glb|gltf|fbx)$/i.test(f.name));
+      if (!modelFiles.length) {
+        statusBadge.textContent = 'フォルダー内に .fbx または .glb が見つかりませんでした';
+        return;
+      }
+      // 複数ある場合はファイルサイズが最大の本体モデルを優先
+      modelFiles.sort((a, b) => b.size - a.size);
+      const targetModel = modelFiles[0];
+
+      // 画像ファイルを辞書化（ファイル名・拡張子なし名の両方で検索可能にする）
+      const imageFiles = files.filter(f => /\.(png|jpe?g|webp|tga|bmp)$/i.test(f.name));
+      const fullNameMap = {};
+      const baseNameMap = {};
+
+      imageFiles.forEach(file => {
+        const blobUrl = URL.createObjectURL(file);
+        const lowerName = file.name.toLowerCase();
+        const baseName = lowerName.replace(/\.[^/.]+$/, '');
+        fullNameMap[lowerName] = blobUrl;
+        baseNameMap[baseName] = blobUrl;
+      });
+
+      statusBadge.textContent = `読み込み中: ${targetModel.name}（画像 ${imageFiles.length}枚検出）...`;
+
+      // FBX内部のテクスチャ参照パスを自動でBlob URLに差し替えるマネージャー
+      const manager = new THREE.LoadingManager();
+      manager.setURLModifier((url) => {
+        if (url.startsWith('blob:') || url.startsWith('data:')) return url;
+        const clean = decodeURIComponent(url.split('?')[0]);
+        const fileName = clean.split(/[/\\]/).pop().toLowerCase();
+        if (fullNameMap[fileName]) return fullNameMap[fileName];
+
+        const baseName = fileName.replace(/\.[^/.]+$/, '');
+        if (baseNameMap[baseName]) return baseNameMap[baseName];
+        return url;
+      });
+
+      const modelUrl = URL.createObjectURL(targetModel);
+      const ext = targetModel.name.split('.').pop().toLowerCase();
+
+      const onLoaded = (object) => {
+        setupModel(object, imageFiles, baseNameMap);
+        statusBadge.textContent = `表示中: ${targetModel.name}（画像 ${imageFiles.length}枚）`;
+      };
+
+      if (ext === 'glb' || ext === 'gltf') {
+        new GLTFLoader(manager).load(modelUrl, (gltf) => onLoaded(gltf.scene));
+      } else if (ext === 'fbx') {
+        new FBXLoader(manager).load(modelUrl, (fbx) => onLoaded(fbx));
+      }
+    }
+
+    function setupModel(object, imageFiles, baseNameMap) {
       if (currentModel) scene.remove(currentModel);
       currentModel = object;
 
-      // 高さを約1.7mに正規化して中央配置
+      // サイズ正規化と中央配置
       const box = new THREE.Box3().setFromObject(object);
       const size = box.getSize(new THREE.Vector3());
       const scale = 1.7 / (size.y || 1);
@@ -159,53 +236,98 @@
 
       scene.add(object);
 
-      // メッシュ一覧を取得してボタン生成
-      const grid = document.getElementById('buttons-grid');
-      grid.innerHTML = '';
-      let count = 0;
+      // カラー画像候補（法線マップ _N やマスク _M を除外）
+      const colorImages = imageFiles.filter(f => !/(_n|_m|_e|_orm|normal|mask|rough|metal)\./i.test(f.name));
+      const texLoader = new THREE.TextureLoader();
+
+      const meshes = [];
+      const materials = [];
 
       object.traverse((child) => {
         if (child.isMesh) {
-          count++;
-          const btn = document.createElement('button');
-          btn.className = 'part-btn';
-          btn.textContent = child.name || `パーツ_${count}`;
-          btn.addEventListener('click', () => {
-            child.visible = !child.visible;
-            btn.classList.toggle('off', !child.visible);
+          meshes.push(child);
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach((mat) => {
+            if (!mat || materials.includes(mat)) return;
+            materials.push(mat);
+
+            mat.side = THREE.DoubleSide;
+            if (mat.map) {
+              mat.map.colorSpace = THREE.SRGBColorSpace;
+              mat.alphaTest = 0.5;
+              mat.needsUpdate = true;
+            } else if (colorImages.length > 0) {
+              // 自動紐付けされなかった場合、材質名からカラー画像を推測して割り当て
+              const matName = (mat.name || '').toLowerCase();
+              const keywords = matName
+                .split(/[_\-\s]+/)
+                .filter(w => w.length >= 3 && !['mi', 'mat', 'material', 'r2t1', 'aogusita', 'md10011'].includes(w));
+
+              let matchedFile = colorImages.find(f => {
+                const fn = f.name.toLowerCase();
+                return keywords.some(k => fn.includes(k)) && /(_d|_bc|_albedo|_color|_diff)/i.test(fn);
+              });
+              if (!matchedFile) {
+                matchedFile = colorImages.find(f => keywords.some(k => f.name.toLowerCase().includes(k)));
+              }
+              if (matchedFile) {
+                const base = matchedFile.name.toLowerCase().replace(/\.[^/.]+$/, '');
+                const tex = texLoader.load(baseNameMap[base]);
+                tex.colorSpace = THREE.SRGBColorSpace;
+                mat.map = tex;
+                mat.color.set(0xffffff);
+                mat.alphaTest = 0.5;
+                mat.needsUpdate = true;
+              }
+            }
           });
-          grid.appendChild(btn);
         }
       });
 
-      if (count === 0) {
-        grid.textContent = '切り替え可能なメッシュが見つかりませんでした。';
+      const grid = document.getElementById('buttons-grid');
+      grid.innerHTML = '';
+
+      // メッシュが複数ある場合はメッシュ切り替えボタンも追加
+      if (meshes.length > 1) {
+        meshes.forEach((mesh, i) => {
+          const btn = document.createElement('button');
+          btn.className = 'part-btn';
+          btn.textContent = `[部位] ${mesh.name || `パーツ_${i + 1}`}`;
+          btn.addEventListener('click', () => {
+            mesh.visible = !mesh.visible;
+            btn.classList.toggle('off', !mesh.visible);
+          });
+          grid.appendChild(btn);
+        });
+      }
+
+      // マテリアル（材質）ごとの切り替えボタンを追加
+      materials.forEach((mat, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'part-btn';
+        const cleanName = (mat.name || `材質_${i + 1}`).replace(/^MI_/i, '');
+        btn.textContent = cleanName;
+        btn.addEventListener('click', () => {
+          mat.visible = !mat.visible;
+          btn.classList.toggle('off', !mat.visible);
+        });
+        grid.appendChild(btn);
+      });
+
+      if (!grid.children.length) {
+        grid.textContent = '切り替え可能なパーツが見つかりませんでした';
       }
     }
 
-    // ファイル選択時の読み込み処理
-    document.getElementById('model-input').addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
+    document.getElementById('folder-input').addEventListener('change', (e) => handleBatchFiles(e.target.files));
+    document.getElementById('files-input').addEventListener('change', (e) => handleBatchFiles(e.target.files));
 
-      const url = URL.createObjectURL(file);
-      const ext = file.name.split('.').pop().toLowerCase();
-
-      if (ext === 'glb' || ext === 'gltf') {
-        new GLTFLoader().load(url, (gltf) => setupModel(gltf.scene));
-      } else if (ext === 'fbx') {
-        new FBXLoader().load(url, (fbx) => setupModel(fbx));
-      }
-    });
-
-    // リサイズ対応
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    // 描画ループ
     function animate() {
       requestAnimationFrame(animate);
       controls.update();
