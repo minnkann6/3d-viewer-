@@ -190,14 +190,14 @@
     // ボーン検索ルール（階層順に処理）
     const BMAP = [
       ['sp', /(spine|chest)/i], ['nk', /neck/i], ['hd', /head/i],
-      ['uaL', /(^l_|_l$|left|lupper|arm\.l).*(upperarm|arm)|(upperarm|arm).*(^l_|_l$|left|arm\.l)/i],
-      ['uaR', /(^r_|_r$|right|rupper|arm\.r).*(upperarm|arm)|(upperarm|arm).*(^r_|_r$|right|arm\.r)/i],
-      ['faL', /(^l_|_l$|left|lfore|forearm\.l).*(forearm|elbow)|(forearm|elbow).*(^l_|_l$|left|forearm\.l)/i],
-      ['faR', /(^r_|_r$|right|rfore|forearm\.r).*(forearm|elbow)|(forearm|elbow).*(^r_|_r$|right|forearm\.r)/i],
-      ['thL', /(^l_|_l$|left|lthigh|thigh\.l).*thigh|thigh.*(^l_|_l$|left|thigh\.l)/i],
-      ['thR', /(^r_|_r$|right|rthigh|thigh\.r).*thigh|thigh.*(^r_|_r$|right|thigh\.r)/i],
-      ['cfL', /(^l_|_l$|left|lcalf|calf\.l).*(calf|knee)|(calf|knee).*(^l_|_l$|left|calf\.l)/i],
-      ['cfR', /(^r_|_r$|right|rcalf|calf\.r).*(calf|knee)|(calf|knee).*(^r_|_r$|right|calf\.r)/i]
+      ['uaL', /((?:^|[^a-z])l(?:[^a-z]|$)|left|lupper|arm\.l).*(upper.?arm|shoulder|arm)|(upper.?arm|shoulder|arm).*((?:^|[^a-z])l(?:[^a-z]|$)|left|arm\.l)/i],
+      ['uaR', /((?:^|[^a-z])r(?:[^a-z]|$)|right|rupper|arm\.r).*(upper.?arm|shoulder|arm)|(upper.?arm|shoulder|arm).*((?:^|[^a-z])r(?:[^a-z]|$)|right|arm\.r)/i],
+      ['faL', /((?:^|[^a-z])l(?:[^a-z]|$)|left|lfore|forearm\.l).*(fore.?arm|lower.?arm|elbow)|(fore.?arm|lower.?arm|elbow).*((?:^|[^a-z])l(?:[^a-z]|$)|left|forearm\.l)/i],
+      ['faR', /((?:^|[^a-z])r(?:[^a-z]|$)|right|rfore|forearm\.r).*(fore.?arm|lower.?arm|elbow)|(fore.?arm|lower.?arm|elbow).*((?:^|[^a-z])r(?:[^a-z]|$)|right|forearm\.r)/i],
+      ['thL', /((?:^|[^a-z])l(?:[^a-z]|$)|left|lthigh|thigh\.l).*thigh|thigh.*((?:^|[^a-z])l(?:[^a-z]|$)|left|thigh\.l)/i],
+      ['thR', /((?:^|[^a-z])r(?:[^a-z]|$)|right|rthigh|thigh\.r).*thigh|thigh.*((?:^|[^a-z])r(?:[^a-z]|$)|right|thigh\.r)/i],
+      ['cfL', /((?:^|[^a-z])l(?:[^a-z]|$)|left|lcalf|calf\.l).*(calf|knee|lower.?leg)|(calf|knee|lower.?leg).*((?:^|[^a-z])l(?:[^a-z]|$)|left|calf\.l)/i],
+      ['cfR', /((?:^|[^a-z])r(?:[^a-z]|$)|right|rcalf|calf\.r).*(calf|knee|lower.?leg)|(calf|knee|lower.?leg).*((?:^|[^a-z])r(?:[^a-z]|$)|right|calf\.r)/i]
     ];
     // デフォルトポーズ定義（ワールド軸 x,y,z 度数）
     const POSES = {
@@ -213,6 +213,7 @@
       root.traverse(o => {
         if (!o.isBone || /(twist|finger|toe|prop|case|skirt|piao|hair)/i.test(o.name)) return;
         for (const [k, rx] of BMAP) {
+          if ((k === 'uaL' || k === 'uaR') && /(fore.?arm|lower.?arm)/i.test(o.name)) continue;
           if (rx.test(o.name) && !list.some(x => x.k === k)) {
             list.push({ k, b: o, q0: o.quaternion.clone() });
             break;
@@ -253,70 +254,190 @@
       updateDebug();
     }
 
-    // ノー操作全自動フィット（自動脱衣・首高さ・前面貫通回避・袖角度同期）
-    function autoFit(ly) {
-      const b0 = st.ly[0];
-      if (!b0 || !ly || ly === b0) return;
+    function fitLayerToBones(base, ly) {
+      ly.wp.scale.setScalar(1);
+      ly.wp.position.set(0, 0, 0);
+      ly.bones.forEach(({ b, q0 }) => b.quaternion.copy(q0));
+      base.wp.updateMatrixWorld(true);
+      ly.wp.updateMatrixWorld(true);
 
-      // 1. ベース衣装の自動OFF（フルキャラ移植なら追加側の顔髪もOFF）
-      const hasHead = ly.parts.some(p => p.c === 0 && p.k !== 'body');
-      b0.parts.forEach(p => { if (p.c === 1) p.m.visible = false; });
-      if (hasHead) ly.parts.forEach(p => { if (p.c === 0) p.m.visible = false; });
+      const baseBones = new Map(base.bones.map(({ k, b }) => [k, b.getWorldPosition(new T.Vector3())]));
+      const layerBones = new Map(ly.bones.map(({ k, b }) => [k, b.getWorldPosition(new T.Vector3())]));
+      const matches = [...layerBones].filter(([key]) => baseBones.has(key)).map(([key, point]) => ({ base: baseBones.get(key), layer: point }));
+      if (matches.length < 3) return null;
 
-      // 2. サイズと首元位置の自動算出
-      ly.wp.scale.setScalar(1); ly.wp.position.set(0, 0, 0); ly.wp.updateMatrixWorld(true);
-      const bx = new T.Box3().setFromObject(ly.wp), sz = bx.getSize(new T.Vector3());
-      let scVal = 1, yVal = 0;
-      if (!hasHead) {
-        const th = (sz.y / (sz.x || 1)) > 1.05 ? 1.32 : 0.56;
-        scVal = th / (sz.y || 1);
-        yVal = 1.43 - bx.max.y * scVal;
+      const ratios = [];
+      for (let i = 0; i < matches.length; i++) {
+        for (let j = i + 1; j < matches.length; j++) {
+          const layerDistance = matches[i].layer.distanceTo(matches[j].layer);
+          const baseDistance = matches[i].base.distanceTo(matches[j].base);
+          if (layerDistance > 0.02 && baseDistance > 0.02) ratios.push(baseDistance / layerDistance);
+        }
       }
-      ly.tf = { s: +scVal.toFixed(2), x: 0, y: +yVal.toFixed(2), z: 0, inf: 0 };
-      ly.wp.scale.setScalar(ly.tf.s); ly.wp.position.set(0, ly.tf.y, 0); ly.wp.updateMatrixWorld(true);
+      if (ratios.length < 3) return null;
+      ratios.sort((a, b) => a - b);
+      const scale = ratios[Math.floor(ratios.length / 2)];
+      if (!Number.isFinite(scale) || scale < 0.25 || scale > 4) return null;
 
-      // 3. 前面Z座標を評価して胸・太ももの貫通を自動回避
-      const frontZ = (grp) => {
-        let mz = -9, v = new T.Vector3();
-        grp.traverse(n => {
-          if (!n.isMesh || !n.visible) return;
-          const ps = n.geometry.attributes.position;
-          for (let i = 0; i < ps.count; i += 4) {
-            v.fromBufferAttribute(ps, i).applyMatrix4(n.matrixWorld);
-            if (v.y > 0.72 && v.y < 1.34 && Math.abs(v.x) < 0.15 && v.z > mz) mz = v.z;
+      const baseCenter = matches.reduce((sum, pair) => sum.add(pair.base), new T.Vector3()).multiplyScalar(1 / matches.length);
+      const layerCenter = matches.reduce((sum, pair) => sum.add(pair.layer), new T.Vector3()).multiplyScalar(1 / matches.length);
+      const position = baseCenter.sub(layerCenter.multiplyScalar(scale));
+      ly.wp.scale.setScalar(scale);
+      ly.wp.position.copy(position);
+      ly.wp.updateMatrixWorld(true);
+
+      const error = Math.sqrt(matches.reduce((sum, pair) => {
+        const aligned = pair.layer.clone().multiplyScalar(scale).add(position);
+        return sum + aligned.distanceToSquared(pair.base);
+      }, 0) / matches.length);
+      const baseHeight = new T.Box3().setFromObject(base.wp).getSize(new T.Vector3()).y;
+      if (baseHeight > 0 && error > baseHeight * 0.12) return null;
+      ly.tf = { s: +scale.toFixed(3), x: +position.x.toFixed(3), y: +position.y.toFixed(3), z: +position.z.toFixed(3), inf: 0 };
+      return { method: 'ボーン', anchors: matches.length, error };
+    }
+
+    function fitLayerToBounds(base, ly) {
+      ly.wp.scale.setScalar(1);
+      ly.wp.position.set(0, 0, 0);
+      ly.wp.updateMatrixWorld(true);
+      const baseBox = new T.Box3().setFromObject(base.wp);
+      const layerBox = new T.Box3().setFromObject(ly.wp);
+      const baseSize = baseBox.getSize(new T.Vector3());
+      const layerSize = layerBox.getSize(new T.Vector3());
+      if (baseSize.y <= 0 || layerSize.y <= 0) throw new Error('モデルの高さを取得できないため自動フィットできません');
+
+      const hasHead = ly.parts.some(p => p.c === 0 && p.k !== 'body');
+      const isLower = ly.parts.some(p => p.k === 'down' || /bottom|pants|trousers|skirt/i.test(p.raw));
+      const heightRatio = hasHead ? 1 : isLower ? 0.48 : 0.38;
+      const topRatio = hasHead ? 1 : isLower ? 0.57 : 0.86;
+      const scale = baseSize.y * heightRatio / layerSize.y;
+      const position = new T.Vector3(
+        baseBox.getCenter(new T.Vector3()).x - layerBox.getCenter(new T.Vector3()).x * scale,
+        baseBox.min.y + baseSize.y * topRatio - layerBox.max.y * scale,
+        baseBox.getCenter(new T.Vector3()).z - layerBox.getCenter(new T.Vector3()).z * scale
+      );
+      ly.wp.scale.setScalar(scale);
+      ly.wp.position.copy(position);
+      ly.wp.updateMatrixWorld(true);
+      ly.tf = { s: +scale.toFixed(3), x: +position.x.toFixed(3), y: +position.y.toFixed(3), z: +position.z.toFixed(3), inf: 0 };
+      return { method: 'バウンディングボックス', anchors: 0, error: null };
+    }
+
+    function estimateFrontPenetration(base, ly) {
+      base.wp.updateMatrixWorld(true);
+      ly.wp.updateMatrixWorld(true);
+      const baseBox = new T.Box3().setFromObject(base.wp);
+      const layerBox = new T.Box3().setFromObject(ly.wp);
+      const overlapMin = Math.max(baseBox.min.y, layerBox.min.y);
+      const overlapMax = Math.min(baseBox.max.y, layerBox.max.y);
+      const baseSize = baseBox.getSize(new T.Vector3());
+      if (overlapMax <= overlapMin || baseSize.x <= 0 || baseSize.y <= 0) return 0;
+
+      const columns = 32, rows = 48;
+      const cellX = baseSize.x / columns, cellY = baseSize.y / rows;
+      const readSurface = root => {
+        const cells = new Map(), updatedSkeletons = new Set();
+        const point = new T.Vector3();
+        root.traverse(mesh => {
+          if (!mesh.isMesh || !mesh.visible || !mesh.geometry?.attributes.position) return;
+          for (let parent = mesh.parent; parent; parent = parent.parent) {
+            if (!parent.visible) return;
+          }
+          const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          if (materials.length && materials.every(material => !material || material.visible === false)) return;
+          if (mesh.isSkinnedMesh && mesh.skeleton && !updatedSkeletons.has(mesh.skeleton)) {
+            mesh.skeleton.update();
+            updatedSkeletons.add(mesh.skeleton);
+          }
+          const positions = mesh.geometry.attributes.position;
+          const stride = Math.max(1, Math.ceil(positions.count / 6000));
+          for (let i = 0; i < positions.count; i += stride) {
+            if (mesh.isSkinnedMesh && mesh.getVertexPosition) mesh.getVertexPosition(i, point);
+            else point.fromBufferAttribute(positions, i);
+            point.applyMatrix4(mesh.matrixWorld);
+            if (point.y < overlapMin || point.y > overlapMax ||
+                point.x < baseBox.min.x || point.x > baseBox.max.x) continue;
+            const x = Math.min(columns - 1, Math.floor((point.x - baseBox.min.x) / cellX));
+            const y = Math.min(rows - 1, Math.floor((point.y - baseBox.min.y) / cellY));
+            const key = y * columns + x;
+            cells.set(key, Math.max(cells.get(key) ?? -Infinity, point.z));
           }
         });
-        return mz;
+        return cells;
       };
-      const dz = frontZ(b0.wp) - frontZ(ly.wp);
-      if (dz > -0.012 && dz < 0.25) {
-        ly.tf.z = +Math.min(0.05, Math.max(0.015, dz + 0.015)).toFixed(2);
-        ly.wp.position.z = ly.tf.z;
+
+      const bodySurface = readSurface(base.wp), clothingSurface = readSurface(ly.wp);
+      const penetrations = [];
+      for (const [cell, clothingZ] of clothingSurface) {
+        const bodyZ = bodySurface.get(cell);
+        if (bodyZ === undefined) continue;
+        const depth = bodyZ - clothingZ;
+        if (depth > baseSize.y * 0.003) penetrations.push(depth);
+      }
+      if (penetrations.length < 8) return 0;
+      penetrations.sort((a, b) => a - b);
+      const correction = penetrations[Math.floor(penetrations.length * 0.7)] + baseSize.y * 0.004;
+      return Math.min(correction, Math.max(baseSize.y * 0.02, baseSize.z * 0.25));
+    }
+
+    function autoFit(ly) {
+      const base = st.ly[0];
+      if (!base || !ly || ly === base) return;
+
+      const hasHead = ly.parts.some(p => p.c === 0 && p.k !== 'body');
+      base.parts.forEach(p => { if (p.c === 1) p.m.visible = false; });
+      if (hasHead) ly.parts.forEach(p => { if (p.c === 0) p.m.visible = false; });
+
+      setInflate(ly, 0);
+      const previousPose = st.pose, previousArm = st.arm;
+      applyPose('orig', null);
+      let fitInfo, sa = 0, cn = 0, v = new T.Vector3();
+      try {
+        fitInfo = fitLayerToBones(base, ly) || fitLayerToBounds(base, ly);
+
+        base.wp.updateMatrixWorld(true);
         ly.wp.updateMatrixWorld(true);
-        setInflate(ly, 8);
+        const baseBox = new T.Box3().setFromObject(base.wp);
+        const baseSize = baseBox.getSize(new T.Vector3());
+        const centerX = baseBox.getCenter(new T.Vector3()).x;
+        const shoulderY = baseBox.min.y + baseSize.y * 0.81;
+        const armSkeletons = new Set();
+        ly.wp.traverse(n => {
+          if (!n.isMesh || !n.geometry?.attributes.position) return;
+          if (n.isSkinnedMesh && n.skeleton && !armSkeletons.has(n.skeleton)) {
+            n.skeleton.update();
+            armSkeletons.add(n.skeleton);
+          }
+          const ps = n.geometry.attributes.position;
+          for (let i = 0; i < ps.count; i += 3) {
+            if (n.isSkinnedMesh && n.getVertexPosition) n.getVertexPosition(i, v);
+            else v.fromBufferAttribute(ps, i);
+            v.applyMatrix4(n.matrixWorld);
+            const armX = Math.abs(v.x - centerX);
+            if (v.y > baseBox.min.y + baseSize.y * 0.66 &&
+                v.y < baseBox.min.y + baseSize.y * 0.9 &&
+                armX > baseSize.x * 0.24) {
+              sa += T.MathUtils.radToDeg(Math.atan2(v.y - shoulderY, armX - baseSize.x * 0.18));
+              cn++;
+            }
+          }
+        });
+        if (cn > 10) st.arm = T.MathUtils.clamp(Math.round(sa / cn + 42), -35, 65);
+      } finally {
+        if (cn <= 10) st.arm = previousArm;
+        applyPose(cn > 10 ? 'orig' : previousPose, st.arm);
       }
 
-      // 4. 袖の角度を評価してベース腕角度を自動調整
-      let sa = 0, cn = 0, v = new T.Vector3();
-      ly.wp.traverse(n => {
-        if (!n.isMesh) return;
-        const ps = n.geometry.attributes.position;
-        for (let i = 0; i < ps.count; i += 3) {
-          v.fromBufferAttribute(ps, i).applyMatrix4(n.matrixWorld);
-          if (v.y > 1.12 && v.y < 1.50 && Math.abs(v.x) > 0.24) {
-            sa += T.MathUtils.radToDeg(Math.atan2(v.y - 1.38, Math.abs(v.x) - 0.15));
-            cn++;
-          }
-        }
-      });
-      if (cn > 10) {
-        const dArm = T.MathUtils.clamp(Math.round(sa / cn + 42), -35, 65);
-        st.arm = dArm;
-        applyPose('orig', dArm);
+      const correction = estimateFrontPenetration(base, ly);
+      if (correction > 0) {
+        ly.tf.z = +(ly.tf.z + correction).toFixed(3);
+        ly.wp.position.z = ly.tf.z;
+        ly.wp.updateMatrixWorld(true);
       }
+      ly.fitInfo = { ...fitInfo, penetrationCorrection: correction };
       syncUI();
       updateDebug();
-      msg(`自動着せ替え完了（倍率 ${ly.tf.s}x / 前後 ${ly.tf.z} / 腕 ${st.arm}°）`);
+      msg(`自動フィット完了（${fitInfo.method} / 倍率 ${ly.tf.s}x / 位置 ${ly.tf.x}, ${ly.tf.y}, ${ly.tf.z}）`);
     }
 
     function setInflate(ly, mm) {
@@ -417,6 +538,7 @@
         if (st.ly[0]) sc.remove(st.ly[0].wp);
         ly.nm = `ベース: ${ly.nm}`; st.ly[0] = ly; st.ix = 0;
         syncUI(); updateDebug(); msg(`ベース読込完了: ${fn}`);
+        st.ly.slice(1).forEach(autoFit);
       } else {
         ly.nm = `追加${st.ly.length}: ${ly.nm}`; st.ly.push(ly); st.ix = st.ly.length - 1;
         autoFit(ly);
@@ -479,6 +601,11 @@
         title.textContent = ly.nm;
         const dimensions = document.createElement('div');
         dimensions.textContent = `バウンディングボックス (X × Y × Z): ${size.x.toFixed(3)} × ${size.y.toFixed(3)} × ${size.z.toFixed(3)}`;
+        const fit = document.createElement('div');
+        const fitError = ly.fitInfo?.error == null ? '' : ` / 骨格残差 ${(ly.fitInfo.error * 1000).toFixed(0)} mm`;
+        fit.textContent = ly.fitInfo
+          ? `自動フィット: ${ly.fitInfo.method} / ボーン対応 ${ly.fitInfo.anchors}${fitError} / 貫通補正 ${(ly.fitInfo.penetrationCorrection * 1000).toFixed(0)} mm`
+          : '自動フィット: 未実行';
         const materialLabel = document.createElement('div');
         materialLabel.textContent = `パーツ / マテリアル名 (${ly.parts.length})`;
         const materials = document.createElement('pre');
@@ -487,7 +614,7 @@
         boneLabel.textContent = `ボーン名 (${ly.boneNames.length})`;
         const bones = document.createElement('pre');
         bones.textContent = ly.boneNames.join('\n') || 'なし';
-        block.append(title, dimensions, materialLabel, materials, boneLabel, bones);
+        block.append(title, dimensions, fit, materialLabel, materials, boneLabel, bones);
         panel.appendChild(block);
       });
     }
