@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <title>3D ポージングスタジオ</title>
-  <link rel="stylesheet" href="./css/app.css?v=1.1.0" />
+  <link rel="stylesheet" href="./css/app.css?v=1.2.0" />
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script type="importmap">
     {
@@ -36,6 +36,7 @@
     </div>
     <div class="status-message" id="status-message" role="status">モデルを読み込んでください</div>
     <div class="pose-status" id="pose-status" hidden>ポーズ: 元の姿勢</div>
+    <div class="expression-status" id="expression-status" hidden>表情: 通常</div>
   </header>
 
   <main class="viewer" id="viewer"></main>
@@ -48,6 +49,12 @@
     </nav>
 
     <div class="tab-panel is-active" id="model-panel">
+      <div class="expression-heading">表情プリセット (5種)</div>
+      <div class="expression-preset-grid" id="expression-preset-grid"></div>
+      <details class="expression-controls" id="blend-shapes-panel" open>
+        <summary>BlendShape++ 微調整</summary>
+        <div class="blend-shape-list" id="blend-shape-list"></div>
+      </details>
       <div class="section-heading">
         <span>モデル / マテリアル</span>
         <button class="small-button small-button-danger" id="unload-model-button" type="button" disabled>モデルを解除</button>
@@ -60,10 +67,6 @@
           <select id="texture-select" aria-label="テクスチャ"></select>
           <button class="small-button" id="apply-texture-button" type="button">適用</button>
         </div>
-      </details>
-      <details id="blend-shapes-panel" hidden open>
-        <summary>BlendShape++ (-100% 〜 +200%)</summary>
-        <div class="blend-shape-list" id="blend-shape-list"></div>
       </details>
     </div>
 
@@ -84,17 +87,10 @@
         <button class="small-button" data-background="#cbd5e1" type="button">スタジオ</button>
         <button class="small-button" data-background="#00b140" type="button">グリーン</button>
       </div>
-      <div class="slider-control">
-        <div class="slider-heading"><button class="slider-reset-label" id="light-intensity-label" type="button">ライト明るさ</button><span id="light-intensity-value">1.6</span></div>
-        <input class="range-control" id="light-intensity-input" type="range" min="0" max="3" step="0.1" value="1.6" />
-      </div>
-      <div class="slider-control">
-        <div class="slider-heading"><button class="slider-reset-label" id="light-angle-label" type="button">ライト角度</button><span id="light-angle-value">45°</span></div>
-        <input class="range-control" id="light-angle-input" type="range" min="0" max="360" step="5" value="45" />
-      </div>
+      <div class="light-control-list" id="light-controls"></div>
     </div>
   </section>
 
-  <script type="module" src="./src/main.js?v=1.1.0"></script>
+  <script type="module" src="./src/main.js?v=1.2.0"></script>
 </body>
 </html>
