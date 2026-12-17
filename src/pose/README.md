@@ -1,5 +1,9 @@
-# Pose module
+# Pose controls
 
-Pose preset tables, rig-name normalization, and manual bone controls will be
-added in stage 2. This module remains separate from model loading and viewer
-rendering.
+`pose-presets.js` stores the editable preset table, while `bone-mapping.js`
+normalizes supported rig names. `pose-space.js` derives a character basis from
+the rest pose and converts character-space deltas into each bone's local
+rotation. `pose-rig.js` owns the rest-pose snapshots and applies/reset poses.
+
+Wind vectors are retained as preset metadata for a later physics stage; they do
+not drive simulation here.

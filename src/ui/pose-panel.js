@@ -1,4 +1,5 @@
-import { POSE_PRESETS } from '../pose/pose-presets.js?v=1.1.0';
+import { POSE_PRESETS } from '../pose/pose-presets.js?v=1.2.0';
+import { createRangeControl } from './range-control.js?v=1.2.0';
 
 function createButton(text, className = 'small-button', ariaLabel = text) {
   const element = document.createElement('button');
@@ -7,39 +8,6 @@ function createButton(text, className = 'small-button', ariaLabel = text) {
   element.textContent = text;
   element.setAttribute('aria-label', ariaLabel);
   return element;
-}
-
-function createRangeRow({ label, min, max, step, value, format, onChange, className = '' }) {
-  const row = document.createElement('div');
-  row.className = `pose-range-row ${className}`.trim();
-  const labelButton = createButton(label, 'pose-range-label');
-  const slider = document.createElement('input');
-  slider.type = 'range';
-  slider.className = 'range-control';
-  slider.min = String(min);
-  slider.max = String(max);
-  slider.step = String(step);
-  slider.value = String(value);
-  slider.setAttribute('aria-label', label);
-  const output = document.createElement('output');
-  output.className = 'pose-range-value';
-
-  const update = nextValue => {
-    slider.value = String(nextValue);
-    output.textContent = format(Number(nextValue));
-    onChange(Number(nextValue));
-  };
-  output.textContent = format(value);
-  slider.addEventListener('input', () => {
-    output.textContent = format(Number(slider.value));
-    onChange(Number(slider.value));
-  });
-  labelButton.addEventListener('click', () => update(0));
-  row.append(labelButton, slider, output);
-  return { element: row, setValue(nextValue) {
-    slider.value = String(nextValue);
-    output.textContent = format(Number(nextValue));
-  } };
 }
 
 const formatMeters = value => `${value.toFixed(2)}m`;
@@ -74,12 +42,13 @@ export function createPosePanel(container, callbacks) {
     { key: 'x', label: '位置 X', min: -1, max: 1, step: 0.01, format: formatMeters },
     { key: 'y', label: '位置 Y', min: -0.5, max: 1, step: 0.01, format: formatMeters },
     { key: 'z', label: '位置 Z', min: -1, max: 1, step: 0.01, format: formatMeters },
-    { key: 'rotationY', label: '回転 Y', min: -180, max: 180, step: 1, format: formatDegrees }
+    { key: 'rotationY', label: '回転 Y', min: -180, max: 180, step: 1, stepAmount: 5, format: formatDegrees }
   ];
   for (const axis of transformAxes) {
-    const row = createRangeRow({
+    const row = createRangeControl({
       ...axis,
       value: 0,
+      stepAmount: axis.stepAmount || 0.05,
       onChange: value => callbacks.onTransform(axis.key, value)
     });
     transformRows.set(axis.key, row);
@@ -95,11 +64,12 @@ export function createPosePanel(container, callbacks) {
   const boneRows = [];
   const boneAxisRows = new Map();
   for (const [axisIndex, axisName] of ['X', 'Y', 'Z'].entries()) {
-    const row = createRangeRow({
+    const row = createRangeControl({
       label: `${axisName}回転`,
       min: -180,
       max: 180,
       step: 1,
+      stepAmount: 5,
       value: 0,
       format: formatDegrees,
       className: 'bone-axis-row',
@@ -175,11 +145,13 @@ export function createPosePanel(container, callbacks) {
     callbacks.onGizmoToggle(gizmoEnabled);
   });
   actionRow.append(resetBoneButton, resetAllButton, mirrorButton, gizmoButton);
+  const copyButton = createButton('ポーズ値コピー', 'pose-action-button pose-copy-button');
+  copyButton.addEventListener('click', () => callbacks.onCopyPose());
 
   container.append(
     presetHeading, presetGrid,
     transformTitle, transformGrid,
-    boneTitle, boneSelect, boneAxes, actionRow, gizmoModes
+    boneTitle, boneSelect, boneAxes, actionRow, copyButton, gizmoModes
   );
 
   function setPose(key) {
@@ -200,10 +172,8 @@ export function createPosePanel(container, callbacks) {
   function setBones(bones, hasModel = bones.length > 0) {
     boneRows.splice(0, boneRows.length, ...bones);
     for (const button of presetButtons.values()) button.disabled = bones.length === 0;
-    for (const row of transformRows.values()) {
-      row.element.querySelector('input').disabled = !hasModel;
-      row.element.querySelector('button').disabled = !hasModel;
-    }
+    for (const row of transformRows.values()) row.setDisabled(!hasModel);
+    for (const row of boneAxisRows.values()) row.setDisabled(bones.length === 0);
     boneSelect.replaceChildren();
     bones.forEach((record, index) => {
       const option = new Option(`${record.mapping.label} (${record.name})`, String(index));
@@ -214,6 +184,7 @@ export function createPosePanel(container, callbacks) {
     resetAllButton.disabled = bones.length === 0;
     mirrorButton.disabled = bones.length === 0;
     gizmoButton.disabled = !hasModel;
+    copyButton.disabled = !hasModel;
     if (bones.length) {
       boneSelect.value = '0';
       callbacks.onBoneSelect(bones[0]);

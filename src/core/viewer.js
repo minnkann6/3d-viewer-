@@ -167,6 +167,13 @@ export function createViewer(container) {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       controls.dispose();
       transformControls.dispose();
+      transformControls.detach();
+      scene.remove(transformHelper);
+      transformHelper.traverse(object => {
+        object.geometry?.dispose();
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of materials) material?.dispose();
+      });
       renderer.dispose();
       renderer.domElement.remove();
     }
