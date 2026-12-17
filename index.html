@@ -3,642 +3,94 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>3D 着せ替えスタジオ</title>
-  <style>
-    :root { --bg: rgba(18,20,26,.92); --ac: #4f7df3; --bd: rgba(255,255,255,.12); --tx: #f8fafc; --sb: #94a3b8; }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body { margin: 0; overflow: hidden; background: #1a1c23; color: var(--tx); font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
-    #v0 { width: 100vw; height: 100vh; }
-    #t0 { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; flex-direction: column; gap: 7px; z-index: 20; pointer-events: none; transition: opacity .2s; }
-    .r0 { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-    .g0 { display: flex; flex-wrap: wrap; gap: 6px; pointer-events: auto; }
-    .b0 { background: var(--ac); color: #fff; border: none; padding: 8px 11px; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.35); }
-    .b1 { background: #10b981; } .b2 { background: #334155; font-weight: 600; }
-    .b3 { background: var(--bg); border: 1px solid var(--bd); padding: 8px 10px; font-size: 14px; }
-    input[type="file"] { display: none; }
-    #s0 { align-self: flex-start; background: var(--bg); backdrop-filter: blur(8px); color: #cbd5e1; font-size: 11px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--bd); }
-    #u0 { position: fixed; top: 12px; right: 12px; z-index: 30; display: none; }
-    .uh #t0, .uh #p0 { opacity: 0; pointer-events: none; } .uh #u0 { display: block; }
-    #p0 { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); backdrop-filter: blur(12px); border-top: 1px solid var(--bd); border-radius: 16px 16px 0 0; z-index: 20; transition: opacity .2s; }
-    .tb0 { display: flex; border-bottom: 1px solid var(--bd); }
-    .tb1 { flex: 1; background: none; border: none; color: var(--sb); padding: 11px 0; font-size: 12px; font-weight: 700; cursor: pointer; border-bottom: 2px solid transparent; }
-    .tb1.on { color: #fff; border-bottom-color: var(--ac); }
-    .pn0 { display: none; padding: 12px; max-height: 36vh; overflow-y: auto; } .pn0.on { display: block; }
-    .sb0 { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 11px; color: var(--sb); }
-    .c0 { background: #262c3a; color: #e2e8f0; border: 1px solid var(--bd); border-radius: 8px; padding: 5px 10px; font-size: 11px; cursor: pointer; white-space: nowrap; }
-    .c0.on { background: var(--ac); border-color: var(--ac); color: #fff; font-weight: 700; }
-    .c1 { background: #0f766e; border-color: #14b8a6; color: #fff; font-weight: 700; }
-    .c2 { background: #7f1d1d; border-color: #991b1b; color: #fecaca; }
-    #l0 { display: flex; flex-wrap: wrap; gap: 7px; }
-    .pt0 { background: #262c3a; color: #fff; border: 1px solid var(--ac); border-radius: 20px; padding: 6px 14px; font-size: 12px; font-weight: 600; cursor: pointer; }
-    .pt0.off { background: #16181f; color: #64748b; border-color: #334155; text-decoration: line-through; }
-    details { margin-top: 10px; border-top: 1px solid var(--bd); padding-top: 8px; font-size: 11px; color: var(--sb); }
-    .mr0 { display: flex; gap: 6px; margin-top: 8px; }
-    select { flex: 1; background: #1e222d; color: #fff; border: 1px solid var(--bd); border-radius: 6px; padding: 6px; font-size: 11px; min-width: 0; }
-    .sl0 { margin-bottom: 8px; }
-    .sl1 { display: flex; justify-content: space-between; font-size: 11px; color: var(--sb); margin-bottom: 2px; }
-    input[type="range"] { width: 100%; accent-color: var(--ac); margin: 0; }
-    .dbg0 { margin-top: 10px; border-top: 1px solid var(--bd); padding-top: 8px; font-size: 11px; color: var(--sb); }
-    .dbg1 { margin-top: 8px; padding: 8px; border-radius: 8px; background: rgba(15,23,42,.65); }
-    .dbg1 strong { display: block; margin-bottom: 5px; color: #e2e8f0; }
-    .dbg1 pre { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #cbd5e1; font: 10px/1.45 ui-monospace, SFMono-Regular, monospace; max-height: 120px; overflow: auto; }
-  </style>
+  <title>3D ポージングスタジオ</title>
+  <link rel="stylesheet" href="./css/app.css?v=1.0.0" />
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script type="importmap">
-    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+      }
+    }
   </script>
 </head>
 <body>
-  <button class="b0 b3" id="u0">UI表示</button>
-  <div id="t0">
-    <div class="r0">
-      <div class="g0">
-        <label class="b0">📦 ベース<input type="file" id="i0" accept=".zip,.unitypackage,.fbx,.glb,.gltf" /></label>
-        <label class="b0 b1">➕ 衣装追加<input type="file" id="i1" accept=".zip,.unitypackage,.fbx,.glb,.gltf" /></label>
-        <label class="b0 b2">📁 フォルダ<input type="file" id="i2" webkitdirectory directory multiple /></label>
+  <button class="button button-secondary ui-show-button" id="show-ui-button" type="button">UI表示</button>
+  <header class="top-toolbar" id="top-toolbar">
+    <div class="toolbar-row">
+      <div class="button-group">
+        <label class="button">
+          📦 モデル読込
+          <input id="model-file-input" type="file" accept=".zip,.unitypackage,.fbx,.glb,.gltf" />
+        </label>
+        <label class="button button-muted">
+          📁 フォルダ読込
+          <input id="model-folder-input" type="file" webkitdirectory directory multiple />
+        </label>
       </div>
-      <div class="g0">
-        <button class="b0 b3" id="u1">📷</button>
-        <button class="b0 b3" id="u2">👁️</button>
+      <div class="button-group">
+        <button class="button button-secondary" id="save-screenshot-button" type="button" aria-label="スクリーンショット保存">📷</button>
+        <button class="button button-secondary" id="hide-ui-button" type="button" aria-label="UIを隠す">👁️</button>
       </div>
     </div>
-    <div id="s0">「📦 ベース」でキャラ、「➕ 衣装追加」で自動着せ替え</div>
-  </div>
+    <div class="status-message" id="status-message" role="status">モデルを読み込んでください</div>
+  </header>
 
-  <div id="v0"></div>
+  <main class="viewer" id="viewer"></main>
 
-  <div id="p0">
-    <div class="tb0">
-      <button class="tb1 on" data-p="p1">着せ替え</button>
-      <button class="tb1" data-p="p2">ポーズ・調整</button>
-      <button class="tb1" data-p="p3">カメラ・環境</button>
-    </div>
+  <section class="control-panel" id="control-panel" aria-label="ビューア設定">
+    <nav class="tab-bar" aria-label="設定カテゴリ">
+      <button class="tab-button is-active" data-panel="model-panel" type="button">モデル・表情</button>
+      <button class="tab-button" data-panel="environment-panel" type="button">カメラ・環境</button>
+    </nav>
 
-    <div id="p1" class="pn0 on">
-      <div class="sb0">
-        <select id="s1"><option>未読込</option></select>
-        <button class="c0 c2" id="d0" style="display:none;">削除</button>
-        <button class="c0" id="r0">全表示</button>
+    <div class="tab-panel is-active" id="model-panel">
+      <div class="section-heading">
+        <span>モデル / マテリアル</span>
+        <button class="small-button small-button-danger" id="unload-model-button" type="button" disabled>モデルを解除</button>
       </div>
-      <div id="l0">モデルを読み込むとパーツが表示されます</div>
-      <details id="m0" style="display:none;">
+      <div class="material-list" id="material-list">モデルを読み込むとマテリアルが表示されます</div>
+      <details class="texture-controls" id="texture-controls" hidden>
         <summary>テクスチャ個別指定</summary>
-        <div class="mr0"><select id="m1"></select><select id="m2"></select><button class="c0" id="m3">適用</button></div>
-      </details>
-      <details class="dbg0">
-        <summary>テストモデル選択（temp/）</summary>
-        <div class="sb0" style="margin-top:8px;"><span>ベース側のFBX</span></div>
-        <div class="g0" id="tm1"></div>
-        <div class="sb0" style="margin-top:10px;"><span>衣装側のFBX</span></div>
-        <div class="g0" id="tm2"></div>
-        <button class="c0 c1" id="tm3" style="margin-top:10px;">選択モデルを読み込む</button>
-      </details>
-      <details class="dbg0">
-        <summary>モデル情報デバッグ（ボーン・パーツ・寸法）</summary>
-        <div id="dbg1">モデルを読み込むと情報が表示されます</div>
-      </details>
-    </div>
-
-    <div id="p2" class="pn0">
-      <div class="sb0"><span>デフォルトポーズ</span><button class="c0 c1" id="f1">✨ 再フィット</button></div>
-      <div class="g0" id="g0" style="margin-bottom:10px;">
-        <button class="c0 on" data-ps="orig">元の姿勢</button>
-        <button class="c0" data-ps="stand">モデル立ち</button>
-        <button class="c0" data-ps="hip">腰当て</button>
-        <button class="c0" data-ps="open">両手広げ</button>
-        <button class="c0" data-ps="look">見返り</button>
-      </div>
-      <details open>
-        <summary id="f0">微調整スライダー（自動補正済み）</summary>
-        <div style="margin-top:8px;">
-          <div class="sl0"><div class="sl1"><span>腕の開き角度</span><span id="k1">0°</span></div><input type="range" id="k0" min="-35" max="65" step="1" value="0" /></div>
-          <div class="sl0"><div class="sl1"><span>衣装の膨らみ</span><span id="k3">0 mm</span></div><input type="range" id="k2" min="-15" max="45" step="1" value="0" /></div>
-          <div class="sl0"><div class="sl1"><span>サイズ倍率</span><span id="k5">1.00x</span></div><input type="range" id="k4" min="0.2" max="2.2" step="0.02" value="1" /></div>
-          <div class="sl0"><div class="sl1"><span>上下位置 (Y)</span><span id="k7">0.00</span></div><input type="range" id="k6" min="-1" max="1" step="0.01" value="0" /></div>
-          <div class="sl0"><div class="sl1"><span>前後位置 (Z)</span><span id="k9">0.00</span></div><input type="range" id="k8" min="-0.6" max="0.6" step="0.01" value="0" /></div>
-          <div class="sl0"><div class="sl1"><span>左右位置 (X)</span><span id="kb">0.00</span></div><input type="range" id="ka" min="-0.6" max="0.6" step="0.01" value="0" /></div>
+        <div class="select-row">
+          <select id="material-select" aria-label="マテリアル"></select>
+          <select id="texture-select" aria-label="テクスチャ"></select>
+          <button class="small-button" id="apply-texture-button" type="button">適用</button>
         </div>
       </details>
-      <details id="bs0" style="display:none;" open>
+      <details id="blend-shapes-panel" hidden open>
         <summary>BlendShape++ (-100% 〜 +200%)</summary>
-        <div id="bs1" style="margin-top:8px;"></div>
+        <div class="blend-shape-list" id="blend-shape-list"></div>
       </details>
     </div>
 
-    <div id="p3" class="pn0">
-      <div class="sb0"><span>カメラ視点 / 表示</span></div>
-      <div class="g0" style="margin-bottom:10px;">
-        <button class="c0" data-vw="full">全身</button>
-        <button class="c0" data-vw="face">顔アップ</button>
-        <button class="c0" data-vw="back">背面</button>
-        <button class="c0 on" id="e0">通常</button>
-        <button class="c0" id="e1">ワイヤー</button>
+    <div class="tab-panel" id="environment-panel">
+      <div class="section-heading"><span>カメラ視点 / 表示</span></div>
+      <div class="button-group control-button-group">
+        <button class="small-button" data-view="full" type="button">全身</button>
+        <button class="small-button" data-view="face" type="button">顔アップ</button>
+        <button class="small-button" data-view="back" type="button">背面</button>
+        <button class="small-button is-active" id="solid-mode-button" type="button">通常</button>
+        <button class="small-button" id="wireframe-mode-button" type="button">ワイヤー</button>
       </div>
-      <div class="sb0"><span>背景テーマ</span></div>
-      <div class="g0" style="margin-bottom:10px;">
-        <button class="c0 on" data-bg="#1a1c23">ダーク</button>
-        <button class="c0" data-bg="#cbd5e1">スタジオ</button>
-        <button class="c0" data-bg="#00b140">グリーン</button>
+      <div class="section-heading"><span>背景テーマ</span></div>
+      <div class="button-group control-button-group">
+        <button class="small-button is-active" data-background="#1a1c23" type="button">ダーク</button>
+        <button class="small-button" data-background="#cbd5e1" type="button">スタジオ</button>
+        <button class="small-button" data-background="#00b140" type="button">グリーン</button>
       </div>
-      <div class="sl0"><div class="sl1"><span>ライト明るさ</span><span id="e3">1.6</span></div><input type="range" id="e2" min="0.4" max="3" step="0.1" value="1.6" /></div>
-      <div class="sl0"><div class="sl1"><span>ライト角度</span><span id="e5">45°</span></div><input type="range" id="e4" min="0" max="360" step="5" value="45" /></div>
+      <div class="slider-control">
+        <div class="slider-heading"><label for="light-intensity-input">ライト明るさ</label><span id="light-intensity-value">1.6</span></div>
+        <input id="light-intensity-input" type="range" min="0.4" max="3" step="0.1" value="1.6" />
+      </div>
+      <div class="slider-control">
+        <div class="slider-heading"><label for="light-angle-input">ライト角度</label><span id="light-angle-value">45°</span></div>
+        <input id="light-angle-input" type="range" min="0" max="360" step="5" value="45" />
+      </div>
     </div>
-  </div>
+  </section>
 
-  <script type="module">
-    import * as T from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-    import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
-
-    const $ = (i) => document.getElementById(i);
-    const msg = (t) => { $('s0').textContent = t; };
-    const TEMP_MODEL_CHOICES = {
-      base: [
-        { label: 'Manuka', path: 'Assets/- UNBOUND - For WOMAN/FBX/MANUKA/Manuka.fbx' },
-        { label: 'Hat', path: 'Assets/- UNBOUND - For WOMAN/FBX/Hat/Hat.fbx' },
-        { label: 'Manuka jacket', path: 'Assets/- UNBOUND - For WOMAN/FBX/MANUKA/Manuka jacket.fbx' }
-      ],
-      outfit: [
-        { label: 'Helvetica', path: 'Assets/Polaris/Ordinary/Tops/Sleeveless High-Neck Tight-fitting Top/FBX/Sleeveless High-Neck Tight-fitting Top.Helvetica.fbx' },
-        { label: 'Grus', path: 'Assets/Polaris/Ordinary/Tops/Sleeveless High-Neck Tight-fitting Top/FBX/Sleeveless High-Neck Tight-fitting Top.Grus.fbx' },
-        { label: 'Lapwing', path: 'Assets/Polaris/Ordinary/Tops/Sleeveless High-Neck Tight-fitting Top/FBX/Sleeveless High-Neck Tight-fitting Top.Lapwing.fbx' },
-        { label: 'Lowtus', path: 'Assets/Polaris/Ordinary/Tops/Sleeveless High-Neck Tight-fitting Top/FBX/Sleeveless High-Neck Tight-fitting Top.Lowtus.fbx' }
-      ]
-    };
-    const selectedTempModels = { base: TEMP_MODEL_CHOICES.base[0], outfit: TEMP_MODEL_CHOICES.outfit[0] };
-    const sc = new T.Scene(); sc.background = new T.Color(0x1a1c23);
-    const cm = new T.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 100); cm.position.set(0, 0.95, 2.7);
-    const rn = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    rn.setSize(innerWidth, innerHeight); rn.setPixelRatio(Math.min(devicePixelRatio, 2)); rn.outputColorSpace = T.SRGBColorSpace;
-    $('v0').appendChild(rn.domElement);
-
-    const lA = new T.AmbientLight(0xffffff, 1.3), lK = new T.DirectionalLight(0xffffff, 1.6), lR = new T.DirectionalLight(0xdbeafe, 0.6);
-    lK.position.set(2.5, 4, 2.5); lR.position.set(-2, 3, -3); sc.add(lA, lK, lR);
-    const ct = new OrbitControls(cm, rn.domElement); ct.target.set(0, 0.85, 0); ct.enableDamping = true;
-
-    const st = { ly: [], ix: 0, wr: false, lp: false, arm: 0, pose: 'orig' };
-    const cg = { p: new T.Vector3(), t: new T.Vector3() };
-    ct.addEventListener('start', () => { st.lp = false; });
-
-    const DICT = [
-      [/bangs/i, '前髪', 'bangs', 0], [/hair/i, '後ろ髪', 'hair', 0], [/face/i, '顔・肌', 'face', 0],
-      [/eye/i, '瞳', 'eye', 0], [/alpha|lash/i, 'まつげ', 'alpha', 0], [/body|skin/i, '素体', 'body', 0],
-      [/up|upper|top/i, 'トップス', 'up', 1], [/down|lower|bottom/i, 'ボトムス', 'down', 1],
-      [/cloth|cloak|cape/i, 'マント・装飾', 'cloth', 1], [/acc/i, '小物', 'acc', 1], [/weapon|sword/i, '武器', 'weapon', 1]
-    ];
-    // ボーン検索ルール（階層順に処理）
-    const BMAP = [
-      ['sp', /(spine|chest)/i], ['nk', /neck/i], ['hd', /head/i],
-      ['uaL', /(^l_|_l$|left|lupper|arm\.l).*(upperarm|arm)|(upperarm|arm).*(^l_|_l$|left|arm\.l)/i],
-      ['uaR', /(^r_|_r$|right|rupper|arm\.r).*(upperarm|arm)|(upperarm|arm).*(^r_|_r$|right|arm\.r)/i],
-      ['faL', /(^l_|_l$|left|lfore|forearm\.l).*(forearm|elbow)|(forearm|elbow).*(^l_|_l$|left|forearm\.l)/i],
-      ['faR', /(^r_|_r$|right|rfore|forearm\.r).*(forearm|elbow)|(forearm|elbow).*(^r_|_r$|right|forearm\.r)/i],
-      ['thL', /(^l_|_l$|left|lthigh|thigh\.l).*thigh|thigh.*(^l_|_l$|left|thigh\.l)/i],
-      ['thR', /(^r_|_r$|right|rthigh|thigh\.r).*thigh|thigh.*(^r_|_r$|right|thigh\.r)/i],
-      ['cfL', /(^l_|_l$|left|lcalf|calf\.l).*(calf|knee)|(calf|knee).*(^l_|_l$|left|calf\.l)/i],
-      ['cfR', /(^r_|_r$|right|rcalf|calf\.r).*(calf|knee)|(calf|knee).*(^r_|_r$|right|calf\.r)/i]
-    ];
-    // デフォルトポーズ定義（ワールド軸 x,y,z 度数）
-    const POSES = {
-      orig: {},
-      stand: { sp: [0, 5, 2], hd: [2, -6, -4], uaL: [4, 0, -28], uaR: [-3, 0, 26], faL: [-12, -10, 0], faR: [-8, 10, 0], thL: [-4, 0, 2], thR: [5, 0, -3], cfL: [6, 0, 0] },
-      hip:   { sp: [0, -4, 0], hd: [0, 4, 2], uaL: [8, 0, -14], uaR: [8, 0, 14], faL: [-18, -78, -25], faR: [-18, 78, 25], thL: [0, 0, 3], thR: [0, 0, -3] },
-      open:  { uaL: [0, 0, 22], uaR: [0, 0, -22], thL: [0, 0, 4], thR: [0, 0, -4] },
-      look:  { sp: [0, 24, 3], nk: [0, -10, 0], hd: [3, -18, -5], uaL: [10, 0, -26], uaR: [-12, 0, 22], faL: [-22, -18, 0], faR: [-15, 20, 0], thL: [-6, 8, 2], thR: [8, 8, -2] }
-    };
-
-    function scanBones(root) {
-      const list = [];
-      root.traverse(o => {
-        if (!o.isBone || /(twist|finger|toe|prop|case|skirt|piao|hair)/i.test(o.name)) return;
-        for (const [k, rx] of BMAP) {
-          if (rx.test(o.name) && !list.some(x => x.k === k)) {
-            list.push({ k, b: o, q0: o.quaternion.clone() });
-            break;
-          }
-        }
-      });
-      list.sort((a, b) => BMAP.findIndex(x => x[0] === a.k) - BMAP.findIndex(x => x[0] === b.k));
-      return list;
-    }
-
-    function listBoneNames(root) {
-      const names = [];
-      root.traverse(o => { if (o.isBone) names.push(o.name || '(無名)'); });
-      return names;
-    }
-
-    function rotWorld(b, q0, x, y, z) {
-      b.quaternion.copy(q0);
-      const qp = b.parent ? b.parent.getWorldQuaternion(new T.Quaternion()) : new T.Quaternion();
-      const qd = new T.Quaternion().setFromEuler(new T.Euler(T.MathUtils.degToRad(x), T.MathUtils.degToRad(y), T.MathUtils.degToRad(z), 'YXZ'));
-      b.quaternion.copy(qp).invert().multiply(qd).multiply(qp).multiply(q0);
-      b.updateMatrixWorld(true);
-    }
-
-    function applyPose(name, armOverride = null) {
-      st.pose = name;
-      document.querySelectorAll('[data-ps]').forEach(b => b.classList.toggle('on', b.dataset.ps === name));
-      const p = POSES[name] || {};
-      st.ly.forEach(ly => {
-        ly.bones.forEach(({ k, b, q0 }) => {
-          let [rx, ry, rz] = p[k] || [0, 0, 0];
-          if (armOverride !== null && (k === 'uaL' || k === 'uaR')) {
-            rz += (k === 'uaL' ? armOverride : -armOverride);
-          }
-          rotWorld(b, q0, rx, ry, rz);
-        });
-      });
-      updateDebug();
-    }
-
-    // ノー操作全自動フィット（自動脱衣・首高さ・前面貫通回避・袖角度同期）
-    function autoFit(ly) {
-      const b0 = st.ly[0];
-      if (!b0 || !ly || ly === b0) return;
-
-      // 1. ベース衣装の自動OFF（フルキャラ移植なら追加側の顔髪もOFF）
-      const hasHead = ly.parts.some(p => p.c === 0 && p.k !== 'body');
-      b0.parts.forEach(p => { if (p.c === 1) p.m.visible = false; });
-      if (hasHead) ly.parts.forEach(p => { if (p.c === 0) p.m.visible = false; });
-
-      // 2. サイズと首元位置の自動算出
-      ly.wp.scale.setScalar(1); ly.wp.position.set(0, 0, 0); ly.wp.updateMatrixWorld(true);
-      const bx = new T.Box3().setFromObject(ly.wp), sz = bx.getSize(new T.Vector3());
-      let scVal = 1, yVal = 0;
-      if (!hasHead) {
-        const th = (sz.y / (sz.x || 1)) > 1.05 ? 1.32 : 0.56;
-        scVal = th / (sz.y || 1);
-        yVal = 1.43 - bx.max.y * scVal;
-      }
-      ly.tf = { s: +scVal.toFixed(2), x: 0, y: +yVal.toFixed(2), z: 0, inf: 0 };
-      ly.wp.scale.setScalar(ly.tf.s); ly.wp.position.set(0, ly.tf.y, 0); ly.wp.updateMatrixWorld(true);
-
-      // 3. 前面Z座標を評価して胸・太ももの貫通を自動回避
-      const frontZ = (grp) => {
-        let mz = -9, v = new T.Vector3();
-        grp.traverse(n => {
-          if (!n.isMesh || !n.visible) return;
-          const ps = n.geometry.attributes.position;
-          for (let i = 0; i < ps.count; i += 4) {
-            v.fromBufferAttribute(ps, i).applyMatrix4(n.matrixWorld);
-            if (v.y > 0.72 && v.y < 1.34 && Math.abs(v.x) < 0.15 && v.z > mz) mz = v.z;
-          }
-        });
-        return mz;
-      };
-      const dz = frontZ(b0.wp) - frontZ(ly.wp);
-      if (dz > -0.012 && dz < 0.25) {
-        ly.tf.z = +Math.min(0.05, Math.max(0.015, dz + 0.015)).toFixed(2);
-        ly.wp.position.z = ly.tf.z;
-        ly.wp.updateMatrixWorld(true);
-        setInflate(ly, 8);
-      }
-
-      // 4. 袖の角度を評価してベース腕角度を自動調整
-      let sa = 0, cn = 0, v = new T.Vector3();
-      ly.wp.traverse(n => {
-        if (!n.isMesh) return;
-        const ps = n.geometry.attributes.position;
-        for (let i = 0; i < ps.count; i += 3) {
-          v.fromBufferAttribute(ps, i).applyMatrix4(n.matrixWorld);
-          if (v.y > 1.12 && v.y < 1.50 && Math.abs(v.x) > 0.24) {
-            sa += T.MathUtils.radToDeg(Math.atan2(v.y - 1.38, Math.abs(v.x) - 0.15));
-            cn++;
-          }
-        }
-      });
-      if (cn > 10) {
-        const dArm = T.MathUtils.clamp(Math.round(sa / cn + 42), -35, 65);
-        st.arm = dArm;
-        applyPose('orig', dArm);
-      }
-      syncUI();
-      updateDebug();
-      msg(`自動着せ替え完了（倍率 ${ly.tf.s}x / 前後 ${ly.tf.z} / 腕 ${st.arm}°）`);
-    }
-
-    function setInflate(ly, mm) {
-      ly.tf.inf = mm;
-      const off = (mm * 0.001) / (ly.wp.children[0]?.scale.x || 1);
-      ly.ms.forEach(m => {
-        const { op, on } = m.userData; if (!op) return;
-        const ar = m.geometry.attributes.position.array;
-        for (let i = 0; i < ar.length; i++) ar[i] = op[i] + on[i] * off;
-        m.geometry.attributes.position.needsUpdate = true;
-      });
-      updateDebug();
-    }
-
-    async function loadEntries(ents, asBase, options = {}) {
-      const mds = ents.filter(e => /\.(glb|gltf|fbx)$/i.test(e.name) && !e.name.startsWith('__MACOSX')).sort((a, b) => (b.size || 0) - (a.size || 0));
-      if (!mds.length) return msg('モデル（.fbx / .glb）が見つかりません');
-      const preferredModel = options.modelPath
-        ? mds.find(e => e.name.toLowerCase() === options.modelPath.toLowerCase())
-        : null;
-      if (options.modelPath && !preferredModel) throw new Error(`選択したモデルが見つかりません: ${options.modelPath}`);
-      const selectedModel = preferredModel || (asBase
-        ? mds.find(e => /(?:^|[/\\])manuka\.fbx$/i.test(e.name)) || mds[0]
-        : mds[0]);
-      const fn = selectedModel.name.split(/[/\\]/).pop();
-      msg(`読込中: ${fn}...`);
-
-      const texs = [], uN = {}, uB = {};
-      for (const im of ents.filter(e => /\.(png|jpe?g|webp|bmp)$/i.test(e.name) && !e.name.startsWith('__MACOSX'))) {
-        const u = await im.getUrl(), nm = im.name.split(/[/\\]/).pop(), lw = nm.toLowerCase(), bs = lw.replace(/\.[^/.]+$/, '');
-        uN[lw] = uB[bs] = u; texs.push({ nm, bs, u });
-      }
-      const mg = new T.LoadingManager();
-      mg.setURLModifier(u => /^(blob:|data:)/.test(u) ? u : (uN[decodeURIComponent(u.split('?')[0]).split(/[/\\]/).pop().toLowerCase()] || uB[decodeURIComponent(u.split('?')[0]).split(/[/\\]/).pop().toLowerCase().replace(/\.[^/.]+$/, '')] || u));
-      const mu = await selectedModel.getUrl();
-      const done = (obj) => addLayer(obj, fn, texs, asBase, options);
-      await new Promise((resolve, reject) => {
-        const onLoad = obj => {
-          try { done(obj.scene || obj); resolve(); } catch (error) { reject(error); }
-        };
-        const onError = error => reject(error instanceof Error ? error : new Error(`モデル読込に失敗しました: ${fn}`));
-        /\.(glb|gltf)$/i.test(fn)
-          ? new GLTFLoader(mg).load(mu, onLoad, undefined, onError)
-          : new FBXLoader(mg).load(mu, onLoad, undefined, onError);
-      });
-    }
-
-    function addLayer(obj, fn, texs, asBase, options = {}) {
-      const wp = new T.Group(), bx = new T.Box3().setFromObject(obj);
-      obj.scale.setScalar(1.7 / (bx.getSize(new T.Vector3()).y || 1));
-      const sb = new T.Box3().setFromObject(obj), ctV = sb.getCenter(new T.Vector3());
-      obj.position.set(-ctV.x, -sb.min.y, -ctV.z); wp.add(obj);
-
-      const rMats = [], ms = [], shapes = [];
-      obj.traverse(n => {
-        if (!n.isMesh) return;
-        ms.push(n);
-        if (n.geometry?.attributes.color) n.geometry.deleteAttribute('color');
-        if (n.geometry?.attributes.position) {
-          if (!n.geometry.attributes.normal) n.geometry.computeVertexNormals();
-          n.userData.op = new Float32Array(n.geometry.attributes.position.array);
-          n.userData.on = new Float32Array(n.geometry.attributes.normal.array);
-        }
-        if (n.morphTargetDictionary && n.morphTargetInfluences) {
-          Object.entries(n.morphTargetDictionary).forEach(([k, idx]) => shapes.push({ nm: k, inf: n.morphTargetInfluences, idx }));
-        }
-        (Array.isArray(n.material) ? n.material : [n.material]).forEach(m => {
-          if (!m || rMats.includes(m)) return;
-          rMats.push(m);
-          const al = /(alpha|lash|trans)/i.test(m.name || '');
-          Object.assign(m, { vertexColors: false, side: T.DoubleSide, wireframe: st.wr, transparent: al, alphaTest: al ? 0.35 : 0 });
-          if (m.map && !/(_n|_m|_orm|normal|mask)/i.test(m.map.name || '')) { m.map.colorSpace = T.SRGBColorSpace; m.color.setHex(0xffffff); }
-          else { m.map = null; m.color.setHex(0xe2e8f0); }
-          m.needsUpdate = true;
-        });
-      });
-
-      const parts = rMats.map((m, i) => {
-        const cl = (m.name || `Part_${i + 1}`).replace(/^[A-Za-z0-9]+Md\d+[_\-]?/i, '');
-        const hit = DICT.find(([rx]) => rx.test(cl));
-        return { m, lb: hit ? hit[1] : cl, k: hit ? hit[2] : cl.toLowerCase(), c: hit ? hit[3] : 1, raw: (m.name || '').toLowerCase() };
-      });
-
-      // テクスチャ自動割り当て
-      const ld = new T.TextureLoader(), cols = texs.filter(t => !/(_n|_m|_e|_orm|normal|mask|rough|metal|ao|s)$/i.test(t.bs));
-      parts.forEach(({ m, k, raw }) => {
-        if (!m.map && cols.length) {
-          const ks = [raw.replace(/^mi_/i, ''), k].filter(x => x.length >= 2);
-          const h = (cols.length === 1 ? cols[0] : null) || cols.find(t => ks.some(x => t.bs.includes(x)) && /(_d|_bc|_albedo|_color|_diff)/i.test(t.bs)) || cols.find(t => ks.some(x => t.bs.includes(x)));
-          if (h) { const tx = ld.load(h.u); tx.colorSpace = T.SRGBColorSpace; m.map = tx; m.color.setHex(0xffffff); m.needsUpdate = true; }
-        }
-      });
-
-      const ly = { nm: fn.replace(/\.[^/.]+$/, ''), wp, ms, parts, texs, shapes, bones: scanBones(obj), boneNames: listBoneNames(obj), tempRole: options.tempRole || null, tf: { s: 1, x: 0, y: 0, z: 0, inf: 0 } };
-      sc.add(wp);
-
-      if (asBase || !st.ly.length) {
-        if (st.ly[0]) sc.remove(st.ly[0].wp);
-        ly.nm = `ベース: ${ly.nm}`; st.ly[0] = ly; st.ix = 0;
-        syncUI(); updateDebug(); msg(`ベース読込完了: ${fn}`);
-      } else {
-        ly.nm = `追加${st.ly.length}: ${ly.nm}`; st.ly.push(ly); st.ix = st.ly.length - 1;
-        autoFit(ly);
-      }
-    }
-
-    function syncUI() {
-      const s1 = $('s1'), l0 = $('l0'), m1 = $('m1'), m2 = $('m2'), bs1 = $('bs1');
-      s1.innerHTML = l0.innerHTML = m1.innerHTML = m2.innerHTML = bs1.innerHTML = '';
-      updateDebug();
-      if (!st.ly.length) return s1.add(new Option('未読込', 0));
-
-      st.ly.forEach((l, i) => s1.add(new Option(l.nm, i)));
-      s1.value = st.ix;
-      $('d0').style.display = st.ix > 0 ? 'inline-block' : 'none';
-
-      const c = st.ly[st.ix];
-      c.parts.forEach((p, i) => {
-        const b = document.createElement('button');
-        b.className = 'pt0' + (p.m.visible ? '' : ' off'); b.textContent = p.lb;
-        b.onclick = () => { p.m.visible = !p.m.visible; b.classList.toggle('off', !p.m.visible); };
-        l0.appendChild(b); m1.add(new Option(p.lb, i));
-      });
-      c.texs.forEach((t, i) => m2.add(new Option(t.nm, i)));
-      $('m0').style.display = c.parts.length && c.texs.length ? 'block' : 'none';
-
-      $('f0').textContent = `微調整スライダー（対象: ${c.nm}）`;
-      $('k0').value = st.arm; $('k1').textContent = `${st.arm}°`;
-      $('k2').value = c.tf.inf; $('k3').textContent = `${c.tf.inf} mm`;
-      $('k4').value = c.tf.s; $('k5').textContent = `${c.tf.s.toFixed(2)}x`;
-      $('k6').value = c.tf.y; $('k7').textContent = c.tf.y.toFixed(2);
-      $('k8').value = c.tf.z; $('k9').textContent = c.tf.z.toFixed(2);
-      $('ka').value = c.tf.x; $('kb').textContent = c.tf.x.toFixed(2);
-
-      // BlendShape++ (-100% ~ +200%)
-      $('bs0').style.display = c.shapes.length ? 'block' : 'none';
-      c.shapes.slice(0, 30).forEach(sh => {
-        const d = document.createElement('div'); d.className = 'sl0';
-        const val = Math.round(sh.inf[sh.idx] * 100);
-        d.innerHTML = `<div class="sl1"><span>${sh.nm}</span><span>${val}%</span></div><input type="range" min="-100" max="200" step="1" value="${val}" />`;
-        const rg = d.querySelector('input'), sp = d.querySelectorAll('span')[1];
-        rg.oninput = () => { sh.inf[sh.idx] = +rg.value / 100; sp.textContent = `${rg.value}%`; };
-        bs1.appendChild(d);
-      });
-    }
-
-    function updateDebug() {
-      const panel = $('dbg1');
-      panel.replaceChildren();
-      if (!st.ly.length) {
-        panel.textContent = 'モデルを読み込むと情報が表示されます';
-        return;
-      }
-      st.ly.forEach(ly => {
-        ly.wp.updateMatrixWorld(true);
-        const size = new T.Box3().setFromObject(ly.wp).getSize(new T.Vector3());
-        const block = document.createElement('div');
-        block.className = 'dbg1';
-        const title = document.createElement('strong');
-        title.textContent = ly.nm;
-        const dimensions = document.createElement('div');
-        dimensions.textContent = `バウンディングボックス (X × Y × Z): ${size.x.toFixed(3)} × ${size.y.toFixed(3)} × ${size.z.toFixed(3)}`;
-        const materialLabel = document.createElement('div');
-        materialLabel.textContent = `パーツ / マテリアル名 (${ly.parts.length})`;
-        const materials = document.createElement('pre');
-        materials.textContent = ly.parts.map(p => p.m.name || '(無名)').join('\n') || 'なし';
-        const boneLabel = document.createElement('div');
-        boneLabel.textContent = `ボーン名 (${ly.boneNames.length})`;
-        const bones = document.createElement('pre');
-        bones.textContent = ly.boneNames.join('\n') || 'なし';
-        block.append(title, dimensions, materialLabel, materials, boneLabel, bones);
-        panel.appendChild(block);
-      });
-    }
-
-    async function readUnityPackage(file) {
-      if (typeof DecompressionStream === 'undefined') throw new Error('UnityPackageの解凍にはgzip対応ブラウザーが必要です');
-      const bytes = await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-      const view = new DataView(bytes);
-      const decoder = new TextDecoder();
-      const paths = new Map(), assets = new Map();
-      const readString = (start, length) => decoder.decode(new Uint8Array(bytes, start, length)).replace(/\0.*$/s, '');
-      for (let offset = 0; offset + 512 <= view.byteLength;) {
-        const name = readString(offset, 100);
-        if (!name) break;
-        const prefix = readString(offset + 345, 155);
-        const archivePath = prefix ? `${prefix}/${name}` : name;
-        const sizeText = readString(offset + 124, 12).trim();
-        const size = parseInt(sizeText || '0', 8);
-        if (!Number.isFinite(size) || size < 0) throw new Error(`UnityPackage内のサイズが不正です: ${archivePath}`);
-        const dataStart = offset + 512, dataEnd = dataStart + size;
-        if (dataEnd > view.byteLength) throw new Error(`UnityPackageが途中で切れています: ${archivePath}`);
-        const match = archivePath.match(/^([^/]+)\/(pathname|asset)$/);
-        if (match) {
-          if (match[2] === 'pathname') paths.set(match[1], readString(dataStart, size).trim());
-          else assets.set(match[1], bytes.slice(dataStart, dataEnd));
-        }
-        offset = dataStart + Math.ceil(size / 512) * 512;
-      }
-      const entries = [];
-      paths.forEach((path, id) => {
-        if (!/\.(fbx|glb|gltf|png|jpe?g|webp|bmp)$/i.test(path)) return;
-        const data = assets.get(id);
-        if (!data) return;
-        const type = /\.(png)$/i.test(path) ? 'image/png'
-          : /\.(jpe?g)$/i.test(path) ? 'image/jpeg'
-            : /\.(webp)$/i.test(path) ? 'image/webp'
-              : 'application/octet-stream';
-        const blob = new Blob([data], { type });
-        entries.push({ name: path, size: blob.size, getUrl: async () => URL.createObjectURL(blob) });
-      });
-      return entries;
-    }
-
-    const readSingle = async (f, base) => {
-      if (!f) return;
-      if (f.name.toLowerCase().endsWith('.unitypackage')) return loadEntries(await readUnityPackage(f), base);
-      if (!f.name.toLowerCase().endsWith('.zip')) return loadEntries([{ name: f.name, size: f.size, getUrl: async () => URL.createObjectURL(f) }], base);
-      const z = await window.JSZip.loadAsync(f), es = [];
-      z.forEach((p, e) => { if (!e.dir) es.push({ name: p, size: e._data?.uncompressedSize || 0, getUrl: async () => URL.createObjectURL(await e.async('blob')) }); });
-      await loadEntries(es, base);
-    };
-
-    const reportLoadError = error => { console.error(error); msg(`読込エラー: ${error.message || error}`); };
-    const tempPackages = new Map();
-    async function getTempPackage(name) {
-      if (tempPackages.has(name)) return tempPackages.get(name);
-      const response = await fetch(`./temp/${encodeURIComponent(name)}`);
-      if (!response.ok) throw new Error(`temp/${name} を取得できませんでした (${response.status})`);
-      const file = await response.blob();
-      file.name = name;
-      const entries = await readUnityPackage(file);
-      tempPackages.set(name, entries);
-      return entries;
-    }
-
-    function setupTempModelButtons() {
-      for (const role of ['base', 'outfit']) {
-        const container = $(`tm${role === 'base' ? '1' : '2'}`);
-        TEMP_MODEL_CHOICES[role].forEach((choice, index) => {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.className = `c0${index === 0 ? ' on' : ''}`;
-          button.textContent = choice.label;
-          button.setAttribute('aria-pressed', index === 0 ? 'true' : 'false');
-          button.onclick = () => {
-            selectedTempModels[role] = choice;
-            container.querySelectorAll('button').forEach(item => {
-              const active = item === button;
-              item.classList.toggle('on', active);
-              item.setAttribute('aria-pressed', String(active));
-            });
-          };
-          container.appendChild(button);
-        });
-      }
-    }
-
-    async function applyTempModels() {
-      const button = $('tm3');
-      button.disabled = true;
-      try {
-        msg('選択したテストモデルを読み込み中...');
-        const [baseEntries, outfitEntries] = await Promise.all([
-          getTempPackage('MANUKA.unitypackage'),
-          getTempPackage('Sleeveless High-Neck Tight-fitting Top.unitypackage')
-        ]);
-        await loadEntries(baseEntries, true, { modelPath: selectedTempModels.base.path, tempRole: 'base' });
-        for (let i = st.ly.length - 1; i >= 0; i--) {
-          if (st.ly[i].tempRole !== 'outfit') continue;
-          sc.remove(st.ly[i].wp);
-          st.ly.splice(i, 1);
-        }
-        await loadEntries(outfitEntries, false, { modelPath: selectedTempModels.outfit.path, tempRole: 'outfit' });
-      } finally {
-        button.disabled = false;
-      }
-    }
-
-    setupTempModelButtons();
-    $('tm3').onclick = () => { applyTempModels().catch(reportLoadError); };
-    $('i0').onchange = e => { readSingle(e.target.files[0], true).catch(reportLoadError); e.target.value = ''; };
-    $('i1').onchange = e => { readSingle(e.target.files[0], false).catch(reportLoadError); e.target.value = ''; };
-    $('i2').onchange = e => {
-      const fs = Array.from(e.target.files);
-      if (fs.length) loadEntries(fs.map(f => ({ name: f.webkitRelativePath || f.name, size: f.size, getUrl: async () => URL.createObjectURL(f) })), !st.ly.length).catch(reportLoadError);
-      e.target.value = '';
-    };
-    $('s1').onchange = e => { st.ix = +e.target.value; syncUI(); };
-    $('d0').onclick = () => { if (st.ix > 0) { sc.remove(st.ly[st.ix].wp); st.ly.splice(st.ix, 1); st.ix = 0; syncUI(); } };
-    $('r0').onclick = () => { st.ly[st.ix]?.parts.forEach(p => { p.m.visible = true; }); document.querySelectorAll('.pt0').forEach(b => b.classList.remove('off')); };
-    $('m3').onclick = () => { const c = st.ly[st.ix], p = c?.parts[$('m1').value], t = c?.texs[$('m2').value]; if (p && t) { const tx = new T.TextureLoader().load(t.u); tx.colorSpace = T.SRGBColorSpace; p.m.map = tx; p.m.color.setHex(0xffffff); p.m.needsUpdate = true; } };
-
-    document.querySelectorAll('[data-ps]').forEach(b => { b.onclick = () => applyPose(b.dataset.ps, b.dataset.ps === 'orig' ? st.arm : null); });
-    $('f1').onclick = () => { const t = st.ix > 0 ? st.ly[st.ix] : st.ly[1]; if (t) autoFit(t); };
-    $('k0').oninput = e => { st.arm = +e.target.value; $('k1').textContent = `${st.arm}°`; applyPose(st.pose, st.arm); };
-    $('k2').oninput = e => { const c = st.ly[st.ix]; if (c) { setInflate(c, +e.target.value); $('k3').textContent = `${c.tf.inf} mm`; } };
-    ['k4', 'k6', 'k8', 'ka'].forEach(id => {
-      $(id).oninput = () => {
-        const c = st.ly[st.ix]; if (!c) return;
-        c.tf.s = +$('k4').value; c.tf.y = +$('k6').value; c.tf.z = +$('k8').value; c.tf.x = +$('ka').value;
-        c.wp.scale.setScalar(c.tf.s); c.wp.position.set(c.tf.x, c.tf.y, c.tf.z);
-        $('k5').textContent = `${c.tf.s.toFixed(2)}x`; $('k7').textContent = c.tf.y.toFixed(2); $('k9').textContent = c.tf.z.toFixed(2); $('kb').textContent = c.tf.x.toFixed(2);
-        updateDebug();
-      };
-    });
-
-    applyTempModels().catch(reportLoadError);
-
-    document.querySelectorAll('.tb1').forEach(t => { t.onclick = () => { document.querySelectorAll('.tb1,.pn0').forEach(x => x.classList.remove('on')); t.classList.add('on'); $(t.dataset.p).classList.add('on'); }; });
-    const VWS = { full: [[0, 0.95, 2.7], [0, 0.85, 0]], face: [[0, 1.48, 0.78], [0, 1.46, 0]], back: [[0, 0.95, -2.7], [0, 0.85, 0]] };
-    document.querySelectorAll('[data-vw]').forEach(b => { b.onclick = () => { const [p, t] = VWS[b.dataset.vw]; cg.p.set(...p); cg.t.set(...t); st.lp = true; }; });
-    const setWr = o => { st.wr = o; $('e0').classList.toggle('on', !o); $('e1').classList.toggle('on', o); st.ly.forEach(l => l.parts.forEach(p => { p.m.wireframe = o; p.m.needsUpdate = true; })); };
-    $('e0').onclick = () => setWr(false); $('e1').onclick = () => setWr(true);
-    document.querySelectorAll('[data-bg]').forEach(b => { b.onclick = () => { document.querySelectorAll('[data-bg]').forEach(x => x.classList.remove('on')); b.classList.add('on'); sc.background = new T.Color(b.dataset.bg); }; });
-    $('e2').oninput = e => { const v = +e.target.value; lK.intensity = v; lA.intensity = v * 0.8; $('e3').textContent = v.toFixed(1); };
-    $('e4').oninput = e => { const d = +e.target.value, r = d * Math.PI / 180; lK.position.set(Math.sin(r) * 3.5, 4, Math.cos(r) * 3.5); $('e5').textContent = `${d}°`; };
-    $('u2').onclick = () => document.body.classList.add('uh');
-    $('u0').onclick = () => document.body.classList.remove('uh');
-    $('u1').onclick = () => { rn.render(sc, cm); const a = document.createElement('a'); a.download = `costume_${Date.now()}.png`; a.href = rn.domElement.toDataURL('image/png'); a.click(); };
-    addEventListener('resize', () => { cm.aspect = innerWidth / innerHeight; cm.updateProjectionMatrix(); rn.setSize(innerWidth, innerHeight); });
-    (function lp() { requestAnimationFrame(lp); if (st.lp) { cm.position.lerp(cg.p, 0.12); ct.target.lerp(cg.t, 0.12); if (cm.position.distanceTo(cg.p) < 0.01) st.lp = false; } ct.update(); rn.render(sc, cm); })();
-  </script>
+  <script type="module" src="./src/main.js?v=1.0.0"></script>
 </body>
 </html>
