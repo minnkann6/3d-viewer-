@@ -1,4 +1,5 @@
-const EXCLUDED_BONE_PATTERN = /(?:twist|finger|thumb|index|middle|ring|little|toe|prop|case|skirt|hair|piao|spring|physics)/i;
+const EXCLUDED_BONE_PATTERN = /(?:twist|finger|thumb|index|middle|ring|little|toe|prop|case|skirt|hair|piao|spring|physics|breast|bust|oppai|mune|bone\s+chest)/i;
+
 const ROLE_DEFINITIONS = [
   { role: 'pelvis', label: '骨盤', pattern: /(?:pelvis|hips?)(?:\s|$)/ },
   { role: 'chest', label: '胸', pattern: /(?:chest|spine\s*(?:2|02))(?:\s|$)/ },
@@ -17,7 +18,7 @@ const ROLE_DEFINITIONS = [
 function boneTokens(name) {
   return String(name)
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/([LR])(?=(?:Upper|Lower|Fore|Hand|Foot|Thigh|Calf|Clavicle|Shoulder|Arm|Leg))/gi, '$1 ')
+    .replace(/([LR])(?=(?:Upper|Lower|Fore|Hand|Foot|Thigh|Calf|Clavicle|Shoulder|Arm|Leg))/g, '$1 ')
     .toLowerCase()
     .replace(/^j\s+bip\s+/, '')
     .replace(/^bip\s*0*1\s*/, '')
@@ -38,6 +39,7 @@ export function normalizeBoneRole(name) {
   for (const definition of ROLE_DEFINITIONS) {
     if (!definition.pattern.test(normalized)) continue;
     if (definition.sided && !side) continue;
+    if (!definition.sided && side) return null;
     return {
       role: definition.sided ? `${definition.role}${side}` : definition.role,
       label: `${definition.label}${side === 'L' ? '（左）' : side === 'R' ? '（右）' : ''}`,

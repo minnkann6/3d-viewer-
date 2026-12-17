@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { existingColorMapIssue, selectTextureEntry } from './texture-matching.js';
-import { getFootCenterOffset, getNormalizedScale } from './model-normalization.js?v=1.5.0';
-import { disposeMaterialAppearance } from './material-appearance.js?v=1.5.0';
+import { existingColorMapIssue, selectTextureEntry } from './texture-matching.js?v=1.5.1';
+import { getFootCenterOffset, getNormalizedScale } from './model-normalization.js?v=1.5.1';
+import { disposeMaterialAppearance } from './material-appearance.js?v=1.5.1';
 
 function collectTextures(value, textures, visited = new Set()) {
   if (!value || typeof value !== 'object' || visited.has(value)) return;
@@ -37,10 +37,10 @@ export async function createModelRecord(loadedModel, isWireframe = false, report
   const initialBounds = new THREE.Box3().setFromObject(modelRoot);
   const initialSize = initialBounds.getSize(new THREE.Vector3());
   modelRoot.scale.fromArray(getNormalizedScale(modelRoot.scale.toArray(), initialSize.y));
-
   const bounds = new THREE.Box3().setFromObject(modelRoot);
   const center = bounds.getCenter(new THREE.Vector3());
   modelRoot.position.add(new THREE.Vector3(...getFootCenterOffset(center, bounds.min.y)));
+
   const modelPivot = new THREE.Object3D();
   modelPivot.name = `${loadedModel.name} Pivot`;
   modelPivot.add(modelRoot);
@@ -53,13 +53,11 @@ export async function createModelRecord(loadedModel, isWireframe = false, report
     if (object.geometry?.attributes.position && !object.geometry.attributes.normal) {
       object.geometry.computeVertexNormals();
     }
-
     if (object.morphTargetDictionary && object.morphTargetInfluences) {
       for (const [name, index] of Object.entries(object.morphTargetDictionary)) {
         blendShapes.push({ name, influences: object.morphTargetInfluences, index });
       }
     }
-
     for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
       if (!material) continue;
       const existing = materials.get(material);
@@ -68,13 +66,12 @@ export async function createModelRecord(loadedModel, isWireframe = false, report
         continue;
       }
       const materialName = material.name || `Material ${materials.size + 1}`;
-      const displayName = materialName.replace(/^mi_/i, '').replace(/md\d+/i, '').replace(/[_-]{2,}/g, ' ') || materialName;
+      const displayName = materialName
+        .replace(/^mi_/i, '')
+        .replace(/md\d+/i, '')
+        .replace(/[_-]{2,}/g, ' ') || materialName;
       const alphaMaterial = /(alpha|lash|trans)/i.test(materialName);
-      Object.assign(material, {
-        vertexColors: false,
-        side: THREE.DoubleSide,
-        wireframe: isWireframe
-      });
+      Object.assign(material, { vertexColors: false, side: THREE.DoubleSide, wireframe: isWireframe });
       if (alphaMaterial) {
         material.transparent = true;
         if (!(material.alphaTest > 0)) material.alphaTest = 0.35;
@@ -89,12 +86,7 @@ export async function createModelRecord(loadedModel, isWireframe = false, report
         material.color.setHex(0xe2e8f0);
       }
       material.needsUpdate = true;
-      materials.set(material, {
-        material,
-        originalMaterial: material,
-        name: displayName,
-        meshes: [object]
-      });
+      materials.set(material, { material, originalMaterial: material, name: displayName, meshes: [object] });
     }
   });
 
@@ -108,6 +100,7 @@ export async function createModelRecord(loadedModel, isWireframe = false, report
     textureEntries,
     additionalTextures: new Set()
   };
+
   console.debug('[Model normalization]', loadedModel.name, {
     pivotOrigin: modelPivot.position.toArray(),
     modelRootPosition: modelRoot.position.toArray(),
@@ -143,7 +136,6 @@ export async function createModelRecord(loadedModel, isWireframe = false, report
     if (oldTexture && !modelTextures(record).has(oldTexture)) oldTexture.dispose();
     console.debug('[Texture auto-assign]', material.name, `${oldTexture?.name || '(no map)'} -> ${textureEntry.name}`);
   }
-
   return record;
 }
 
@@ -175,7 +167,6 @@ export function disposeModel(model) {
   const materials = new Set();
   const textures = modelTextures(model);
   for (const texture of model.additionalTextures || []) textures.add(texture);
-
   model.root.traverse(object => {
     if (!object.isMesh) return;
     if (object.geometry) geometries.add(object.geometry);
@@ -185,7 +176,6 @@ export function disposeModel(model) {
       collectTextures(material, textures);
     }
   });
-
   for (const texture of textures) texture.dispose();
   for (const material of materials) material.dispose();
   for (const geometry of geometries) geometry.dispose();

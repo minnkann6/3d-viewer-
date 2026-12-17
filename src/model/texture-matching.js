@@ -1,6 +1,5 @@
 const PART_TOKENS = [
-  'bangs', 'alpha', 'cloth', 'down', 'face', 'hair', 'eye', 'body',
-  'skin', 'lash', 'trans', 'upper', 'lower', 'up'
+  'bangs', 'alpha', 'cloth', 'down', 'face', 'hair', 'eye', 'body', 'skin', 'lash', 'trans', 'upper', 'lower', 'up'
 ];
 const AUXILIARY_MAP_PATTERN = /(?:^|_)(?:n|hm|id|het|fx|orm|m|s|e|eg|sdf|em|normal|mask|rough|metal|ao)(?:_|$)/i;
 const GENERIC_MAP_PATTERN = /default|tile|switch_d/i;
@@ -21,9 +20,7 @@ function normalizedKey(path) {
 
 function isColorCandidate(entry) {
   const stem = fileStem(entry.name);
-  return !GENERIC_MAP_PATTERN.test(stem)
-    && !AUXILIARY_MAP_PATTERN.test(stem)
-    && !/_skin$/i.test(stem);
+  return !GENERIC_MAP_PATTERN.test(stem) && !AUXILIARY_MAP_PATTERN.test(stem) && !/_skin$/i.test(stem);
 }
 
 function diffusePriority(entry) {
@@ -49,12 +46,10 @@ export function selectTextureEntry(materialName, materialCategory, textureEntrie
   const materialKeys = [...new Set([materialName, materialCategory].map(normalizedKey).filter(Boolean))];
   const exact = candidates.filter(entry => materialKeys.includes(normalizedKey(entry.name)));
   if (exact.length) return bestCandidate(exact);
-
   const identities = materialKeys
     .map(materialIdentityAndPart)
     .filter(part => part && part.identity.length >= 4);
   if (!identities.length) return null;
-
   const matching = candidates.filter(entry => {
     const key = normalizedKey(entry.name);
     return identities.some(({ identity, part }) => key.startsWith(identity) && key.endsWith(part));
@@ -70,12 +65,9 @@ export function existingColorMapIssue(material) {
   const width = image.naturalWidth ?? image.videoWidth ?? image.width;
   const height = image.naturalHeight ?? image.videoHeight ?? image.height;
   if (width === 0 || height === 0) return 'existing map image is empty';
-
   const mapName = map.name || image.currentSrc || image.src || '';
   const mapStem = fileStem(mapName);
-  if (GENERIC_MAP_PATTERN.test(mapName)
-    || AUXILIARY_MAP_PATTERN.test(mapStem)
-    || /_skin$/i.test(mapStem)) {
+  if (GENERIC_MAP_PATTERN.test(mapName) || AUXILIARY_MAP_PATTERN.test(mapStem) || /_skin$/i.test(mapStem)) {
     return `existing map is not a color diffuse: ${mapName}`;
   }
   return null;

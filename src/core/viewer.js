@@ -35,6 +35,7 @@ export function createViewer(container) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 0.85, 0);
   controls.enableDamping = true;
+
   const transformControls = new TransformControls(camera, renderer.domElement);
   const transformHelper = transformControls.getHelper();
   transformHelper.visible = false;
@@ -73,7 +74,6 @@ export function createViewer(container) {
     const deltaTime = lastFrameTime ? Math.min((now - lastFrameTime) / 1000, 1 / 30) : 0;
     lastFrameTime = now;
     animationUpdate?.(deltaTime);
-
     if (cameraTransition) {
       camera.position.lerp(cameraTransition.position, 0.12);
       controls.target.lerp(cameraTransition.target, 0.12);
@@ -83,7 +83,6 @@ export function createViewer(container) {
         cameraTransition = null;
       }
     }
-
     controls.update();
     renderFrame();
     animationFrame = window.requestAnimationFrame(animate);
@@ -127,6 +126,7 @@ export function createViewer(container) {
   controls.addEventListener('start', () => {
     cameraTransition = null;
   });
+
   const resizeObserver = new ResizeObserver(handleResize);
   resizeObserver.observe(container);
   window.addEventListener('resize', handleResize);
@@ -209,10 +209,7 @@ export function createViewer(container) {
     setView(name) {
       const preset = viewPresets[name];
       if (!preset) return;
-      cameraTransition = {
-        position: preset.position.clone(),
-        target: preset.target.clone()
-      };
+      cameraTransition = { position: preset.position.clone(), target: preset.target.clone() };
       start();
     },
     setGizmo(object, enabled) {

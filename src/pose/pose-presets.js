@@ -1,13 +1,5 @@
 export const POSE_PRESETS = [
-  {
-    key: 'orig',
-    label: '元の姿勢',
-    detail: '元の姿勢',
-    wind: [0, 0, 0],
-    pelvisOffsetY: 0,
-    modelRotationY: 0,
-    rotations: {}
-  },
+  { key: 'orig', label: '元の姿勢', detail: '元の姿勢', wind: [0, 0, 0], pelvisOffsetY: 0, modelRotationY: 0, rotations: {} },
   {
     key: 'hero_stand',
     label: '堂々立ち',

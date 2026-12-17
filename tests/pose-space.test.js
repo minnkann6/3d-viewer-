@@ -1,13 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  buildCharacterBasis,
-  characterDeltaToLocal,
-  inverseQuaternion,
-  multiplyQuaternions,
-  quaternionFromCharacterEuler,
-  rotateVectorByQuaternion
-} from '../src/pose/pose-space.js';
+import { buildCharacterBasis, characterDeltaToLocal, inverseQuaternion, multiplyQuaternions, quaternionFromCharacterEuler, rotateVectorByQuaternion } from '../src/pose/pose-space.js';
 import { getFootCenterOffset, getNormalizedScale } from '../src/model/model-normalization.js';
 import { normalizeBoneRole } from '../src/pose/bone-mapping.js';
 
@@ -23,11 +16,7 @@ test('twisted Bip001 and aligned J_Bip rest axes produce the same character-spac
   const identity = [0, 0, 0, 1];
   const basis = buildCharacterBasis().quaternion;
   const testRigs = [
-    {
-      name: 'Bip001 rotated local axis',
-      parentWorld: quaternionFromCharacterEuler([0, 0, 90]),
-      restLocal: quaternionFromCharacterEuler([0, 0, -90])
-    },
+    { name: 'Bip001 rotated local axis', parentWorld: quaternionFromCharacterEuler([0, 0, 90]), restLocal: quaternionFromCharacterEuler([0, 0, -90]) },
     { name: 'J_Bip aligned local axis', parentWorld: identity, restLocal: identity }
   ];
   for (const { name, parentWorld, restLocal } of testRigs) {
@@ -48,7 +37,6 @@ test('oblique counter-turn faces forward and restrained arm rotations lower both
   const forwardAfter = rotateVectorByQuaternion([0, 0, 1], combinedHeadTurn);
   assert.ok(Math.abs(forwardAfter[0]) < 1e-8);
   assert.ok(Math.abs(forwardAfter[2] - 1) < 1e-8);
-
   const leftArm = rotateVectorByQuaternion([1, 0, 0], quaternionFromCharacterEuler([0, 0, -8]));
   const rightArm = rotateVectorByQuaternion([-1, 0, 0], quaternionFromCharacterEuler([0, 0, 8]));
   assert.ok(leftArm[1] < 0);
@@ -60,7 +48,6 @@ test('normalizing a scaled model places its foot center on a stable yaw pivot', 
   const initialHeight = 1;
   const normalizedScale = getNormalizedScale(initialScale, initialHeight);
   assert.deepEqual(normalizedScale, [0.017, 0.017, 0.017]);
-
   const boundsCenter = { x: 0.4, y: 1.2, z: -0.2 };
   const boundsMinY = 0.1;
   const rootOffset = getFootCenterOffset(boundsCenter, boundsMinY);

@@ -2,29 +2,70 @@ export const EXPRESSION_PRESETS = [
   { key: 'normal', label: '通常', roles: {} },
   { key: 'smile', label: '笑顔 😊', roles: { smile: 0.8, mouthOpen: 0.15 } },
   { key: 'serious', label: '真剣・クール ✨', roles: { serious: 0.65, browDown: 0.55 } },
-  { key: 'blush', label: '照れ・はにかみ 💕', roles: { blush: 0.8, smile: 0.2 } },
-  { key: 'prayer', label: '祈り・目閉じ 😊', roles: { eyeClose: 1, smile: 0.25 } },
-  { key: 'anger', label: '怒り・威厳 💢', roles: { angry: 0.85, browDown: 0.8, mouthOpen: 0.2 } }
+  { key: 'blush', label: '照れ・はにかみ 😳', roles: { blush: 0.8, smile: 0.2 } },
+  { key: 'prayer', label: '祈り・目閉じ 🙏', roles: { eyeClose: 1, smile: 0.25 } },
+  { key: 'anger', label: '怒り・威厳 😠', roles: { angry: 0.85, browDown: 0.8, mouthOpen: 0.2 } }
 ];
 
 const MORPH_ROLE_MATCHERS = [
-  { role: 'eyeClose', label: '目閉じ', patterns: [/eclose/, /close/, /blink/, /mabataki/, /fcleye.*close/] },
-  { role: 'smile', label: '笑顔', patterns: [/esmile/, /smile/, /happy/, /joy/, /warai/] },
-  { role: 'angry', label: '怒り', patterns: [/angry/, /anger/, /ikari/, /serious/, /brow(?!up)/] },
-  { role: 'browDown', label: '眉下げ', patterns: [/browdown/, /bdown/, /fclbrw.*(?:ang|down)/] },
-  { role: 'blush', label: '照れ', patterns: [/blush/, /shy/, /tere/, /cheek/] },
-  { role: 'mouthOpen', label: '口開け', patterns: [/^mouth$/, /mouth.*(?:open|ah)/, /^open$/, /ah/, /bopen/, /fclmth.*(?:a|ah|open)/] },
-  { role: 'browUp', label: '上眉', patterns: [/^up$/, /browup/, /bup/, /surprise/, /fclbrw.*(?:up|surprise)/] }
+  {
+    role: 'eyeClose',
+    label: '目閉じ',
+    patterns: [/(?:^|[_-])e[_-]?close(?:$|[_-])/i, /(?:eye|fcl[_-]?eye).*(?:close|blink)/i, /(?:^|[_-])(?:close|blink|mabataki)(?:$|[_-])/i, /mabataki/i],
+    exclude: /(?:mouth|mth|lip|jaw)/i
+  },
+  {
+    role: 'smile',
+    label: '笑顔',
+    patterns: [/(?:^|[_-])e[_-]?smile(?:$|[_-])/i, /smile/i, /happy/i, /joy/i, /warai/i]
+  },
+  {
+    role: 'serious',
+    label: '真剣',
+    patterns: [/serious/i, /shinken/i, /(?:^|[_-])cool(?:$|[_-])/i]
+  },
+  {
+    role: 'angry',
+    label: '怒り',
+    patterns: [/angry/i, /anger/i, /ikari/i]
+  },
+  {
+    role: 'browDown',
+    label: '眉下げ',
+    patterns: [/brow[_-]?down/i, /(?:^|[_-])b[_-]?down(?:$|[_-])/i, /fcl[_-]?brw.*(?:ang|down)/i]
+  },
+  {
+    role: 'blush',
+    label: '照れ',
+    patterns: [/blush/i, /shy/i, /tere/i, /cheek/i]
+  },
+  {
+    role: 'mouthOpen',
+    label: '口開け',
+    patterns: [
+      /^(?:mouth|open|b[_-]?open)$/i,
+      /(?:mouth|mth).*(?:open|ah)(?:$|[_-])/i,
+      /(?:^|[_-])m(?:outh|th)?[_-]?(?:a|ah|open)(?:$|[_-])/i,
+      /fcl[_-]?mth[_-]?(?:a|ah|open)(?:$|[_-])/i,
+      /(?:^|[_-])ah(?:$|[_-])/i
+    ]
+  },
+  {
+    role: 'browUp',
+    label: '上眉',
+    patterns: [/^(?:up|b[_-]?up)$/i, /brow[_-]?up/i, /surprise/i, /fcl[_-]?brw.*(?:up|surprise)/i]
+  }
 ];
 
-function normalizedName(name) {
-  return String(name).toLowerCase().replace(/[^a-z0-9]+/g, '');
+function normalizedRaw(name) {
+  return String(name || '').trim().toLowerCase();
 }
 
 export function matchMorphRoles(name) {
-  const normalized = normalizedName(name);
+  const raw = normalizedRaw(name);
+  if (!raw) return [];
   return MORPH_ROLE_MATCHERS
-    .filter(({ patterns }) => patterns.some(pattern => pattern.test(normalized)))
+    .filter(({ patterns, exclude }) => (!exclude || !exclude.test(raw)) && patterns.some(pattern => pattern.test(raw)))
     .map(({ role, label }) => ({ role, label }));
 }
 

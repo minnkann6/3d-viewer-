@@ -93,18 +93,11 @@ export function quaternionFromCharacterEuler([x, y, z]) {
 
 export function buildCharacterBasis({ pelvis, head, leftShoulder, rightShoulder } = {}) {
   const up = normalize(pelvis && head ? subtract(head, pelvis) : [0, 1, 0], [0, 1, 0]);
-  let left = leftShoulder && rightShoulder
-    ? subtract(leftShoulder, rightShoulder)
-    : [1, 0, 0];
+  let left = leftShoulder && rightShoulder ? subtract(leftShoulder, rightShoulder) : [1, 0, 0];
   left = normalize(subtract(left, up.map(value => value * dot(left, up))), [1, 0, 0]);
-  let forward = normalize(cross(left, up), [0, 0, 1]);
+  const forward = normalize(cross(left, up), [0, 0, 1]);
   left = normalize(cross(up, forward), left);
-  return {
-    left,
-    up,
-    forward,
-    quaternion: quaternionFromBasis(left, up, forward)
-  };
+  return { left, up, forward, quaternion: quaternionFromBasis(left, up, forward) };
 }
 
 export function characterDeltaToLocal(restLocal, restWorld, basisQuaternion, deltaDegrees) {

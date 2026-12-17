@@ -16,14 +16,31 @@ test('maps Bip001 rigs and excludes helper bones', () => {
     ['Bip001 R Forearm', 'forearmR'],
     ['Bip001 L Hand', 'handL'],
     ['Bip001 R Thigh', 'thighR'],
+    ['Bip001LThigh', 'thighL'],
     ['Bip001 L Calf', 'calfL'],
     ['Bip001 R Foot', 'footR']
   ]);
   for (const [name, role] of mapped) assert.equal(normalizeBoneRole(name)?.role, role, name);
-
-  for (const helper of ['Bip001 L UpperArmTwist', 'Bone_Hair_01', 'Bip001 L Finger0', 'Bip001 R Toe0', 'J_Bip_C_Skirt_01']) {
+  for (const helper of [
+    'Bip001 L UpperArmTwist',
+    'Bone_Hair_01',
+    'Bip001 L Finger0',
+    'Bip001 R Toe0',
+    'J_Bip_C_Skirt_01',
+    'J_Bip_L_Chest_L',
+    'Chest_R',
+    'Bone_Chest_01',
+    'Breast_L'
+  ]) {
     assert.equal(normalizeBoneRole(helper), null, helper);
   }
+});
+
+test('does not split lowercase bone names on embedded L or R letters', () => {
+  assert.equal(normalizeBoneRole('upperarm'), null);
+  assert.equal(normalizeBoneRole('lowerleg'), null);
+  assert.equal(normalizeBoneRole('l_upperarm')?.role, 'upperArmL');
+  assert.equal(normalizeBoneRole('r_lowerleg')?.role, 'calfR');
 });
 
 test('maps J_Bip humanoid aliases with stable left/right roles', () => {
@@ -56,8 +73,5 @@ test('defines only three restrained presets with an original-pose default', () =
   assert.equal(POSE_PRESETS[0].modelRotationY || 0, 0);
   assert.equal(POSE_PRESETS[1].modelRotationY, 0);
   assert.equal(POSE_PRESETS[2].modelRotationY, -25);
-  assert.deepEqual(POSE_PRESETS[2].rotations, {
-    neck: [0, 18, 0],
-    head: [0, 7, 0]
-  });
+  assert.deepEqual(POSE_PRESETS[2].rotations, { neck: [0, 18, 0], head: [0, 7, 0] });
 });

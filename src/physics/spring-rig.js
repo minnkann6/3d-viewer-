@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { detectSpringChains } from './spring-detection.js?v=1.5.0';
+import { detectColliderBones, detectSpringChains } from './spring-detection.js?v=1.5.1';
 
 const COLLIDERS = [
   ['head', 0.12],
@@ -19,6 +19,7 @@ export function createSpringRig(root, poseBones = []) {
     velocity: new THREE.Vector3(),
     initialized: false
   }));
+
   const settings = {
     enabled: true,
     categories: { hair: true, skirt: true, chest: true, other: true },
@@ -29,6 +30,7 @@ export function createSpringRig(root, poseBones = []) {
     windDirection: 45,
     colliders: true
   };
+
   const temporary = {
     worldPosition: new THREE.Vector3(),
     childWorldPosition: new THREE.Vector3(),
@@ -45,22 +47,8 @@ export function createSpringRig(root, poseBones = []) {
     localRotation: new THREE.Quaternion(),
     colliderPosition: new THREE.Vector3()
   };
-  const colliderBones = new Map();
-  root.traverse(object => {
-    if (!object.isBone) return;
-    const name = object.name.toLowerCase();
-    if (/(?:^|[_\s])head(?:$|[_\s])/.test(name)) colliderBones.set('head', object);
-    else if (/(?:^|[_\s])pelvis|hips?(?:$|[_\s])/.test(name)) colliderBones.set('pelvis', object);
-    else if (/(?:spine[_\s-]*2|chest|upper[_\s-]*chest)/.test(name)) colliderBones.set('chest', object);
-    else if (/(?:thigh|upper[_\s-]*leg|upleg)/.test(name)
-      && /(?:^|[_\s])(?:left|l)(?:$|[_\s])/.test(name)) colliderBones.set('thighL', object);
-    else if (/(?:thigh|upper[_\s-]*leg|upleg)/.test(name)
-      && /(?:^|[_\s])(?:right|r)(?:$|[_\s])/.test(name)) colliderBones.set('thighR', object);
-  });
-  const colliderRecords = COLLIDERS.flatMap(([role, radius]) => {
-    const bone = colliderBones.get(role);
-    return bone ? [{ bone, radius }] : [];
-  });
+
+  const colliderRecords = detectColliderBones(root, COLLIDERS);
 
   function reset() {
     for (const segment of segments) {
@@ -101,9 +89,12 @@ export function createSpringRig(root, poseBones = []) {
     for (const segment of segments) {
       if (!settings.categories[segment.category]) {
         segment.bone.quaternion.copy(segment.baseLocal);
+        segment.velocity.set(0, 0, 0);
+        segment.initialized = false;
         continue;
       }
       const parent = segment.bone.parent;
+      if (!parent) continue;
       parent.updateWorldMatrix(true, false);
       parent.getWorldQuaternion(temporary.parentQuaternion);
       segment.bone.quaternion.copy(segment.baseLocal);
@@ -118,9 +109,13 @@ export function createSpringRig(root, poseBones = []) {
       temporary.target.copy(temporary.worldPosition).add(temporary.direction);
       if (!segment.initialized) {
         segment.position.copy(temporary.target);
+        segment.velocity.set(0, 0, 0);
         segment.initialized = true;
       }
-      temporary.acceleration.copy(temporary.target).sub(segment.position).multiplyScalar(stiffness)
+      temporary.acceleration
+        .copy(temporary.target)
+        .sub(segment.position)
+        .multiplyScalar(stiffness)
         .add(temporary.wind)
         .addScaledVector(segment.velocity, -damping);
       temporary.acceleration.y -= settings.gravity;
@@ -137,7 +132,6 @@ export function createSpringRig(root, poseBones = []) {
         temporary.direction.setLength(length * 1.5);
         segment.position.copy(temporary.worldPosition).add(temporary.direction);
       }
-
       for (const collider of activeColliders) {
         collider.bone.updateWorldMatrix(true, false);
         collider.bone.getWorldPosition(temporary.colliderPosition);
@@ -146,13 +140,15 @@ export function createSpringRig(root, poseBones = []) {
         const distance = temporary.direction.length();
         if (distance < minimumDistance) {
           if (distance < 1e-6) temporary.direction.set(0, 1, 0);
-          segment.position.copy(temporary.colliderPosition)
+          segment.position
+            .copy(temporary.colliderPosition)
             .add(temporary.direction.multiplyScalar(minimumDistance / (distance || 1)));
         }
       }
-
-      temporary.simulatedDirection.copy(segment.position).sub(temporary.worldPosition).normalize();
-      temporary.direction.normalize();
+      temporary.simulatedDirection.copy(segment.position).sub(temporary.worldPosition);
+      if (temporary.simulatedDirection.lengthSq() < 1e-12) continue;
+      temporary.simulatedDirection.normalize();
+      temporary.direction.copy(temporary.childWorldPosition).sub(temporary.worldPosition).normalize();
       temporary.correction.setFromUnitVectors(temporary.direction, temporary.simulatedDirection);
       temporary.worldRotation.copy(temporary.correction).multiply(temporary.worldQuaternion);
       temporary.inverseParentQuaternion.copy(temporary.parentQuaternion).invert();
@@ -170,8 +166,12 @@ export function createSpringRig(root, poseBones = []) {
     capturePose,
     update,
     counts() {
-      return Object.fromEntries(['hair', 'skirt', 'chest', 'other']
-        .map(category => [category, segments.filter(segment => segment.category === category).length]));
+      return Object.fromEntries(
+        ['hair', 'skirt', 'chest', 'other'].map(category => [
+          category,
+          segments.filter(segment => segment.category === category).length
+        ])
+      );
     }
   };
 }

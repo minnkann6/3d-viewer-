@@ -17,16 +17,19 @@ export function createRangeControl({
 }) {
   const row = document.createElement('div');
   row.className = `stepper-range ${className}`.trim();
+
   const labelButton = document.createElement('button');
   labelButton.type = 'button';
   labelButton.className = 'stepper-label';
   labelButton.textContent = label;
   labelButton.setAttribute('aria-label', `${label}を0にリセット`);
+
   const minusButton = document.createElement('button');
   minusButton.type = 'button';
   minusButton.className = 'stepper-button';
   minusButton.textContent = '−';
   minusButton.setAttribute('aria-label', `${label}を減らす`);
+
   const slider = document.createElement('input');
   slider.type = 'range';
   slider.className = 'range-control';
@@ -35,11 +38,13 @@ export function createRangeControl({
   slider.step = String(step);
   slider.value = String(value);
   slider.setAttribute('aria-label', label);
+
   const plusButton = document.createElement('button');
   plusButton.type = 'button';
   plusButton.className = 'stepper-button';
   plusButton.textContent = '+';
   plusButton.setAttribute('aria-label', `${label}を増やす`);
+
   const output = document.createElement('output');
   output.className = 'stepper-value';
 
@@ -50,10 +55,12 @@ export function createRangeControl({
     output.textContent = format(currentValue);
     if (notify) onChange?.(currentValue);
   };
+
   slider.addEventListener('input', () => setValue(slider.value));
   minusButton.addEventListener('click', () => setValue(currentValue - stepAmount));
   plusButton.addEventListener('click', () => setValue(currentValue + stepAmount));
   labelButton.addEventListener('click', () => setValue(0));
+
   row.append(labelButton, minusButton, slider, plusButton, output);
   setValue(value, false);
 

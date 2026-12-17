@@ -1,12 +1,7 @@
 import * as THREE from 'three';
-import { getPosePreset } from './pose-presets.js?v=1.5.0';
-import { normalizeBoneRole } from './bone-mapping.js?v=1.5.0';
-import {
-  buildCharacterBasis,
-  characterDeltaToLocal,
-  inverseQuaternion,
-  rotateVectorByQuaternion
-} from './pose-space.js?v=1.5.0';
+import { getPosePreset } from './pose-presets.js?v=1.5.1';
+import { normalizeBoneRole } from './bone-mapping.js?v=1.5.1';
+import { buildCharacterBasis, characterDeltaToLocal, inverseQuaternion, rotateVectorByQuaternion } from './pose-space.js?v=1.5.1';
 
 function quaternionArray(quaternion) {
   return [quaternion.x, quaternion.y, quaternion.z, quaternion.w];
@@ -34,9 +29,7 @@ export function createPoseRig(root) {
       name: object.name || '(無名)',
       restLocal: quaternionArray(object.quaternion),
       restWorld: quaternionArray(object.getWorldQuaternion(new THREE.Quaternion())),
-      restParentWorld: object.parent
-        ? quaternionArray(object.parent.getWorldQuaternion(new THREE.Quaternion()))
-        : [0, 0, 0, 1],
+      restParentWorld: object.parent ? quaternionArray(object.parent.getWorldQuaternion(new THREE.Quaternion())) : [0, 0, 0, 1],
       restPosition: object.position.clone(),
       manualRotation: [0, 0, 0],
       pelvisOffsetY: 0,
@@ -54,6 +47,7 @@ export function createPoseRig(root) {
     if (!record) return null;
     return vectorArray(record.bone.getWorldPosition(new THREE.Vector3()));
   }
+
   const basis = buildCharacterBasis({
     pelvis: worldPosition('pelvis'),
     head: worldPosition('head'),
@@ -65,15 +59,16 @@ export function createPoseRig(root) {
 
   function boneDirections() {
     root.updateMatrixWorld(true);
-    return Object.fromEntries(['pelvis', 'chest', 'neck', 'head', 'upperArmL', 'upperArmR']
-      .map(role => {
+    return Object.fromEntries(
+      ['pelvis', 'chest', 'neck', 'head', 'upperArmL', 'upperArmR'].map(role => {
         const record = parts.get(role);
         if (!record) return [role, null];
         const direction = new THREE.Vector3(0, 0, 1)
           .applyQuaternion(record.bone.getWorldQuaternion(new THREE.Quaternion()))
           .normalize();
         return [role, vectorArray(direction)];
-      }));
+      })
+    );
   }
 
   function resetBone(record) {
@@ -116,11 +111,7 @@ export function createPoseRig(root) {
       pivotOrigin: root.getWorldPosition(new THREE.Vector3()).toArray(),
       modelRootPosition: modelRoot?.position.toArray() || null,
       modelRootScale: modelRoot?.scale.toArray() || null,
-      characterBasis: {
-        left: basis.left,
-        up: basis.up,
-        forward: basis.forward
-      },
+      characterBasis: { left: basis.left, up: basis.up, forward: basis.forward },
       boneWorldForwardBefore: directionsBefore,
       boneWorldForwardAfter: boneDirections()
     });
@@ -132,7 +123,7 @@ export function createPoseRig(root) {
   }
 
   function mirror(record) {
-    if (!record?.mapping.side) return null;
+    if (!record?.mapping?.side) return null;
     const otherSide = record.mapping.side === 'L' ? 'R' : 'L';
     const target = parts.get(`${record.mapping.baseRole}${otherSide}`);
     if (!target) return null;
@@ -143,21 +134,27 @@ export function createPoseRig(root) {
 
   function serialize(modelRotationY = 0) {
     return {
-      basis: {
-        left: basis.left,
-        up: basis.up,
-        forward: basis.forward
-      },
+      basis: { left: basis.left, up: basis.up, forward: basis.forward },
       pelvisOffsetY: parts.get('pelvis')?.pelvisOffsetY || 0,
-      bones: Object.fromEntries(mappedBones
-        .filter(record => record.manualRotation.some(value => value !== 0))
-        .map(record => [record.mapping.role, record.manualRotation])),
+      bones: Object.fromEntries(
+        mappedBones
+          .filter(record => record.manualRotation.some(value => value !== 0))
+          .map(record => [record.mapping.role, record.manualRotation])
+      ),
       modelRotationY
     };
   }
 
   return {
-    allBones, mappedBones, parts, basis,
-    resetBone, resetAll, applyPreset, setManualRotation, mirror, serialize
+    allBones,
+    mappedBones,
+    parts,
+    basis,
+    resetBone,
+    resetAll,
+    applyPreset,
+    setManualRotation,
+    mirror,
+    serialize
   };
 }

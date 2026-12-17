@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <title>3D ポージングスタジオ</title>
-  <link rel="stylesheet" href="./css/app.css?v=1.5.0" />
+  <link rel="stylesheet" href="./css/app.css?v=1.5.1" />
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script type="importmap">
     {
@@ -50,7 +50,7 @@
     </nav>
 
     <div class="tab-panel is-active" id="model-panel">
-      <div class="expression-heading">表情プリセット (5種)</div>
+      <div class="expression-heading">表情プリセット (通常+5種)</div>
       <div class="expression-preset-grid" id="expression-preset-grid"></div>
       <details class="expression-controls" id="blend-shapes-panel" open>
         <summary>BlendShape++ 微調整</summary>
@@ -98,8 +98,8 @@
       </select>
       <details class="environment-details" id="lighting-details">
         <summary>ライト詳細（3点照明・環境反射・露出・影）</summary>
-        <div class="toggle-row"><label><input id="ibl-enabled" type="checkbox" checked /> 環境反射（IBL）</label></div>
-        <div class="toggle-row"><label><input id="shadow-enabled" type="checkbox" /> ソフトシャドウ</label></div>
+        <label class="toggle-row" for="ibl-enabled"><span>環境反射（IBL）</span><input id="ibl-enabled" type="checkbox" checked /></label>
+        <label class="toggle-row" for="shadow-enabled"><span>ソフトシャドウ</span><input id="shadow-enabled" type="checkbox" /></label>
         <div class="light-control-list" id="light-controls"></div>
         <div class="color-control-row"><label for="key-light-color">キーライト色</label><input id="key-light-color" type="color" value="#ffffff" /></div>
         <div class="color-control-row"><label for="fill-light-color">フィルライト色</label><input id="fill-light-color" type="color" value="#dbeafe" /></div>
@@ -129,6 +129,6 @@
     </div>
   </section>
 
-  <script type="module" src="./src/main.js?v=1.5.0"></script>
+  <script type="module" src="./src/main.js?v=1.5.1"></script>
 </body>
 </html>

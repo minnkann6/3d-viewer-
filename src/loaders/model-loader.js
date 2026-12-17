@@ -45,13 +45,13 @@ export class AssetBundle {
   findTexture(requestedUrl) {
     const requestPath = normalizePath(requestedUrl);
     if (!requestPath) return null;
-
     const suffixMatches = this.entries.filter(entry => {
       const entryPath = normalizePath(entry.name);
-      return requestPath === entryPath || requestPath.endsWith(`/${entryPath}`) || entryPath.endsWith(`/${requestPath}`);
+      return requestPath === entryPath
+        || requestPath.endsWith(`/${entryPath}`)
+        || entryPath.endsWith(`/${requestPath}`);
     });
     if (suffixMatches.length === 1) return suffixMatches[0];
-
     const fileName = basename(requestPath);
     const nameMatches = this.entries.filter(entry => basename(entry.name) === fileName);
     return nameMatches.length === 1 ? nameMatches[0] : null;
@@ -69,18 +69,13 @@ export class AssetBundle {
 }
 
 function makeFileEntry(file, name = file.webkitRelativePath || file.name) {
-  return {
-    name,
-    size: file.size,
-    getBlob: async () => file
-  };
+  return { name, size: file.size, getBlob: async () => file };
 }
 
 async function readUnityPackage(file) {
   if (typeof DecompressionStream === 'undefined') {
     throw new Error('UnityPackageの解凍にはgzip対応ブラウザーが必要です');
   }
-
   const bytes = await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const view = new DataView(bytes);
   const decoder = new TextDecoder();
@@ -100,7 +95,6 @@ async function readUnityPackage(file) {
     const dataStart = offset + 512;
     const dataEnd = dataStart + size;
     if (dataEnd > view.byteLength) throw new Error(`UnityPackageが途中で切れています: ${archivePath}`);
-
     const match = archivePath.match(/^([^/]+)\/(pathname|asset)$/);
     if (match) {
       if (match[2] === 'pathname') paths.set(match[1], readString(dataStart, size).trim());
@@ -114,9 +108,12 @@ async function readUnityPackage(file) {
     if (!MODEL_EXTENSION.test(path) && !TEXTURE_EXTENSION.test(path)) continue;
     const data = assets.get(assetId);
     if (!data) continue;
-    const mimeType = /\.png$/i.test(path) ? 'image/png'
-      : /\.jpe?g$/i.test(path) ? 'image/jpeg'
-        : /\.webp$/i.test(path) ? 'image/webp'
+    const mimeType = /\.png$/i.test(path)
+      ? 'image/png'
+      : /\.jpe?g$/i.test(path)
+        ? 'image/jpeg'
+        : /\.webp$/i.test(path)
+          ? 'image/webp'
           : 'application/octet-stream';
     const blob = new Blob([data], { type: mimeType });
     entries.push({ name: path, size: blob.size, getBlob: async () => blob });
@@ -132,11 +129,7 @@ async function readZip(file, reportProgress) {
   const entries = [];
   zip.forEach((path, item) => {
     if (item.dir) return;
-    entries.push({
-      name: path,
-      size: item._data?.uncompressedSize || 0,
-      getBlob: () => item.async('blob')
-    });
+    entries.push({ name: path, size: item._data?.uncompressedSize || 0, getBlob: () => item.async('blob') });
   });
   return entries;
 }
@@ -162,13 +155,11 @@ export async function loadModelEntries(entries, reportStatus, reportProgress) {
     .filter(entry => MODEL_EXTENSION.test(entry.name) && !entry.name.startsWith('__MACOSX'))
     .sort((left, right) => (right.size || 0) - (left.size || 0));
   if (!modelEntries.length) throw new Error('モデル（.fbx / .glb / .gltf）が見つかりません');
-
   const bundle = new AssetBundle(entries);
   const selectedModel = modelEntries[0];
   const fileName = selectedModel.name.split(/[\\/]/).pop();
   reportStatus(`読込中: ${fileName}...`);
   reportProgress?.(45, `読込中: ${fileName}`);
-
   try {
     const textureUrls = new Map();
     for (const [index, textureEntry] of bundle.textures.entries()) {
@@ -178,7 +169,6 @@ export async function loadModelEntries(entries, reportStatus, reportProgress) {
         : 65;
       reportProgress?.(textureProgress, `テクスチャ読込中 (${index + 1}/${bundle.textures.length})`);
     }
-
     const loadingManager = new THREE.LoadingManager();
     loadingManager.setURLModifier(requestedUrl => {
       if (/^data:/i.test(requestedUrl)) return requestedUrl;
@@ -188,7 +178,6 @@ export async function loadModelEntries(entries, reportStatus, reportProgress) {
       const textureEntry = bundle.findTexture(requestedUrl);
       return textureEntry ? textureUrls.get(textureEntry) : requestedUrl;
     });
-
     const modelUrl = await bundle.getUrl(selectedModel);
     const loader = /\.(glb|gltf)$/i.test(fileName)
       ? new GLTFLoader(loadingManager)
@@ -210,8 +199,6 @@ export async function loadModelEntries(entries, reportStatus, reportProgress) {
   } catch (error) {
     bundle.dispose();
     const detail = error instanceof Error ? error.message : String(error);
-    throw new Error(detail
-      ? `モデル読込に失敗しました: ${fileName} (${detail})`
-      : `モデル読込に失敗しました: ${fileName}`);
+    throw new Error(detail ? `モデル読込に失敗しました: ${fileName} (${detail})` : `モデル読込に失敗しました: ${fileName}`);
   }
 }

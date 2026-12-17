@@ -25,9 +25,7 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
-button,
-select,
-input {
+button, select, input {
   font: inherit;
 }
 
@@ -58,8 +56,7 @@ input {
   transition: opacity .2s;
 }
 
-.toolbar-row,
-.button-group {
+.toolbar-row, .button-group {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -74,8 +71,7 @@ input {
   pointer-events: auto;
 }
 
-.button,
-.small-button {
+.button, .small-button {
   border: 1px solid var(--border);
   border-radius: 9px;
   color: #fff;
@@ -148,8 +144,7 @@ input[type="file"] {
   display: none;
 }
 
-.ui-hidden .top-toolbar,
-.ui-hidden .control-panel {
+.ui-hidden .top-toolbar, .ui-hidden .control-panel {
   opacity: 0;
   pointer-events: none;
 }
@@ -430,9 +425,7 @@ select {
   padding: 0;
 }
 
-.stepper-button:disabled,
-.stepper-label:disabled,
-.range-control:disabled {
+.stepper-button:disabled, .stepper-label:disabled, .range-control:disabled {
   opacity: .45;
 }
 
@@ -531,21 +524,26 @@ select {
   font-weight: 700;
 }
 
-.toggle-row,
-.color-control-row,
-.environment-select-row {
+.toggle-row, .color-control-row, .environment-select-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 27px;
+  min-height: 29px;
   color: #cbd5e1;
   font-size: 10px;
 }
 
+.toggle-row {
+  cursor: pointer;
+}
+
 .toggle-row input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  flex: 0 0 auto;
   accent-color: var(--accent);
-  vertical-align: middle;
 }
 
 .color-control-row input[type="color"] {
@@ -580,7 +578,6 @@ select {
     padding-right: 7px;
     padding-left: 7px;
   }
-
   .stepper-range {
     grid-template-columns: minmax(58px, 70px) 26px minmax(55px, 1fr) 26px 43px;
     gap: 3px;

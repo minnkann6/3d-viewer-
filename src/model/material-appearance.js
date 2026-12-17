@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { matchesMaterialScope } from './material-selection.js?v=1.5.0';
+import { matchesMaterialScope } from './material-selection.js?v=1.5.1';
 
 const COPIED_PROPERTIES = [
   'map', 'normalMap', 'emissiveMap', 'alphaMap', 'roughnessMap', 'metalnessMap',
@@ -17,9 +17,7 @@ function colorWithAdjustments(color, adjustments) {
 function makeGradientTexture() {
   const texture = new THREE.DataTexture(
     new Uint8Array([36, 104, 176, 255]),
-    4,
-    1,
-    THREE.RedFormat
+    4, 1, THREE.RedFormat
   );
   texture.magFilter = THREE.NearestFilter;
   texture.minFilter = THREE.NearestFilter;
@@ -29,12 +27,15 @@ function makeGradientTexture() {
 }
 
 function makeStyledMaterial(original, mode, adjustments, gradient) {
-  const properties = Object.fromEntries(COPIED_PROPERTIES
-    .filter(property => original[property] !== undefined)
-    .map(property => [property, original[property]]));
+  const properties = Object.fromEntries(
+    COPIED_PROPERTIES
+      .filter(property => original[property] !== undefined)
+      .map(property => [property, original[property]])
+  );
   properties.color = colorWithAdjustments(original.color, adjustments);
   properties.wireframe = original.wireframe;
   properties.visible = original.visible;
+
   if (mode === 'toon') {
     properties.gradientMap = gradient;
     const material = new THREE.MeshToonMaterial();
@@ -43,6 +44,7 @@ function makeStyledMaterial(original, mode, adjustments, gradient) {
     material.name = original.name;
     return material;
   }
+
   properties.roughness = adjustments.roughness;
   properties.clearcoat = adjustments.clearcoat;
   properties.clearcoatRoughness = adjustments.clearcoatRoughness;
@@ -78,14 +80,11 @@ export function applyMaterialAppearance(model, {
     normalScale: 1,
     ...adjustments
   };
-  const gradient = mode === 'toon'
-    ? (model.gradientTexture ||= makeGradientTexture())
-    : null;
+  const gradient = mode === 'toon' ? (model.gradientTexture ||= makeGradientTexture()) : null;
 
   model.materials.forEach((record, index) => {
     const original = record.originalMaterial || record.material;
-    const selected = mode !== 'standard'
-      && matchesMaterialScope(record, scope, selectedIndex, index);
+    const selected = mode !== 'standard' && matchesMaterialScope(record, scope, selectedIndex, index);
     if (selected && record.material !== original && record.appearanceMode === mode) {
       record.material.color.copy(colorWithAdjustments(original.color, values));
       if (mode === 'physical') {
@@ -105,6 +104,7 @@ export function applyMaterialAppearance(model, {
     }
     record.appearanceMode = selected ? mode : 'standard';
   });
+
   if (mode !== 'toon' && model.gradientTexture) {
     model.gradientTexture.dispose();
     model.gradientTexture = null;
@@ -112,7 +112,7 @@ export function applyMaterialAppearance(model, {
 }
 
 export function disposeMaterialAppearance(model) {
-  for (const record of model.materials) {
+  for (const record of model?.materials || []) {
     if (record.material !== record.originalMaterial) {
       for (const mesh of record.meshes) replaceMeshMaterial(mesh, record.material, record.originalMaterial);
       record.material.dispose();
@@ -120,6 +120,6 @@ export function disposeMaterialAppearance(model) {
     }
     record.appearanceMode = 'standard';
   }
-  model.gradientTexture?.dispose();
-  model.gradientTexture = null;
+  model?.gradientTexture?.dispose();
+  if (model) model.gradientTexture = null;
 }
