@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { matchesMaterialScope } from './material-selection.js?v=1.4.0';
+import { matchesMaterialScope } from './material-selection.js?v=1.5.0';
 
 const COPIED_PROPERTIES = [
   'map', 'normalMap', 'emissiveMap', 'alphaMap', 'roughnessMap', 'metalnessMap',

@@ -1,25 +1,25 @@
 import * as THREE from 'three';
-import { createViewer } from './core/viewer.js?v=1.4.0';
-import { loadModelInput, loadModelFolder } from './loaders/model-loader.js?v=1.4.0';
+import { createViewer } from './core/viewer.js?v=1.5.0';
+import { loadModelInput, loadModelFolder } from './loaders/model-loader.js?v=1.5.0';
 import {
   createModelRecord,
   disposeModel,
   replaceMaterialTexture,
   setModelWireframe
-} from './model/model-manager.js?v=1.4.0';
-import { applyMaterialAppearance } from './model/material-appearance.js?v=1.4.0';
-import { matchesMaterialScope } from './model/material-selection.js?v=1.4.0';
+} from './model/model-manager.js?v=1.5.0';
+import { applyMaterialAppearance } from './model/material-appearance.js?v=1.5.0';
+import { matchesMaterialScope } from './model/material-selection.js?v=1.5.0';
 import {
   applyExpressionPreset,
   describeMorphName,
   EXPRESSION_PRESETS,
   resolveExpressionPresets
-} from './model/expression-presets.js?v=1.4.0';
-import { getPosePreset } from './pose/pose-presets.js?v=1.4.0';
-import { createPoseRig } from './pose/pose-rig.js?v=1.4.0';
-import { createSpringRig } from './physics/spring-rig.js?v=1.4.0';
-import { createPosePanel } from './ui/pose-panel.js?v=1.4.0';
-import { createRangeControl } from './ui/range-control.js?v=1.4.0';
+} from './model/expression-presets.js?v=1.5.0';
+import { getPosePreset } from './pose/pose-presets.js?v=1.5.0';
+import { createPoseRig } from './pose/pose-rig.js?v=1.5.0';
+import { createSpringRig } from './physics/spring-rig.js?v=1.5.0';
+import { createPosePanel } from './ui/pose-panel.js?v=1.5.0';
+import { createRangeControl } from './ui/range-control.js?v=1.5.0';
 
 const getElement = id => document.getElementById(id);
 const viewer = createViewer(getElement('viewer'));
@@ -33,6 +33,7 @@ let selectedBone = null;
 let currentExpressionKey = 'normal';
 let springRig = null;
 let shadowEnabled = false;
+let loadingInProgress = false;
 const appearanceSettings = {
   mode: 'standard',
   scope: 'all',
@@ -72,6 +73,34 @@ renderExpressionPresets();
 
 function setStatus(message) {
   getElement('status-message').textContent = message;
+}
+
+function setLoadProgress(percent, message) {
+  const progress = getElement('load-progress');
+  const bar = getElement('load-progress-bar');
+  const safePercent = Math.min(100, Math.max(0, Number(percent) || 0));
+  progress.hidden = false;
+  progress.classList.remove('is-error');
+  progress.setAttribute('aria-valuenow', String(safePercent));
+  bar.style.width = `${safePercent}%`;
+  if (message) setStatus(message);
+}
+
+function finishLoadProgress(error = false) {
+  const progress = getElement('load-progress');
+  const bar = getElement('load-progress-bar');
+  if (error) {
+    progress.classList.add('is-error');
+    bar.style.width = '100%';
+  } else {
+    progress.classList.remove('is-error');
+    bar.style.width = '100%';
+  }
+  window.setTimeout(() => {
+    progress.hidden = true;
+    progress.setAttribute('aria-valuenow', '0');
+    bar.style.width = '0';
+  }, error ? 1200 : 350);
 }
 
 function updateModelBadge() {
@@ -343,15 +372,20 @@ function applyAppearance() {
 }
 
 async function loadModelResult(loadOperation) {
+  if (loadingInProgress) return;
+  loadingInProgress = true;
   const sequence = ++modelLoadSequence;
   let loadedModel = null;
   let modelRecord = null;
   let installed = false;
   try {
-    loadedModel = await loadOperation(setStatus);
-    modelRecord = await createModelRecord(loadedModel, wireframeEnabled);
+    setLoadProgress(5, 'モデルの読込を開始しています');
+    loadedModel = await loadOperation(setStatus, setLoadProgress);
+    setLoadProgress(92, 'マテリアル・ボーンを初期化中...');
+    modelRecord = await createModelRecord(loadedModel, wireframeEnabled, setLoadProgress);
     if (sequence !== modelLoadSequence) {
       disposeModel(modelRecord);
+      finishLoadProgress(false);
       return;
     }
 
@@ -392,8 +426,10 @@ async function loadModelResult(loadOperation) {
     setPoseStatus(currentPoseKey);
     renderModelControls();
     viewer.render();
+    setLoadProgress(100, 'モデル読込完了');
     setStatus(`モデル読込完了: ${currentModel.name}`);
     updateModelBadge();
+    finishLoadProgress(false);
   } catch (error) {
     if (!installed) {
       if (modelRecord) disposeModel(modelRecord);
@@ -403,18 +439,21 @@ async function loadModelResult(loadOperation) {
       console.error(error);
       setStatus(`読込エラー: ${error.message || error}`);
     }
+    finishLoadProgress(true);
+  } finally {
+    loadingInProgress = false;
   }
 }
 
 getElement('model-file-input').addEventListener('change', event => {
   const [file] = event.currentTarget.files;
-  if (file) void loadModelResult(report => loadModelInput(file, report));
+  if (file) void loadModelResult((report, progress) => loadModelInput(file, report, progress));
   event.currentTarget.value = '';
 });
 
 getElement('model-folder-input').addEventListener('change', event => {
   const files = Array.from(event.currentTarget.files);
-  if (files.length) void loadModelResult(report => loadModelFolder(files, report));
+  if (files.length) void loadModelResult((report, progress) => loadModelFolder(files, report, progress));
   event.currentTarget.value = '';
 });
 

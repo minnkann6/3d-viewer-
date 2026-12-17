@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { detectSpringChains } from './spring-detection.js?v=1.4.0';
+import { detectSpringChains } from './spring-detection.js?v=1.5.0';
 
 const COLLIDERS = [
   ['head', 0.12],

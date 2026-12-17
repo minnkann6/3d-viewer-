@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { getPosePreset } from './pose-presets.js?v=1.4.0';
-import { normalizeBoneRole } from './bone-mapping.js?v=1.4.0';
+import { getPosePreset } from './pose-presets.js?v=1.5.0';
+import { normalizeBoneRole } from './bone-mapping.js?v=1.5.0';
 import {
   buildCharacterBasis,
   characterDeltaToLocal,
   inverseQuaternion,
   rotateVectorByQuaternion
-} from './pose-space.js?v=1.4.0';
+} from './pose-space.js?v=1.5.0';
 
 function quaternionArray(quaternion) {
   return [quaternion.x, quaternion.y, quaternion.z, quaternion.w];
