@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <title>3D ポージングスタジオ</title>
-  <link rel="stylesheet" href="./css/app.css?v=1.0.1" />
+  <link rel="stylesheet" href="./css/app.css?v=1.1.0" />
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script type="importmap">
     {
@@ -35,6 +35,7 @@
       </div>
     </div>
     <div class="status-message" id="status-message" role="status">モデルを読み込んでください</div>
+    <div class="pose-status" id="pose-status" hidden>ポーズ: 元の姿勢</div>
   </header>
 
   <main class="viewer" id="viewer"></main>
@@ -42,6 +43,7 @@
   <section class="control-panel" id="control-panel" aria-label="ビューア設定">
     <nav class="tab-bar" aria-label="設定カテゴリ">
       <button class="tab-button is-active" data-panel="model-panel" type="button">モデル・表情</button>
+      <button class="tab-button" data-panel="pose-panel" type="button">ポーズ</button>
       <button class="tab-button" data-panel="environment-panel" type="button">カメラ・環境</button>
     </nav>
 
@@ -65,6 +67,8 @@
       </details>
     </div>
 
+    <div class="tab-panel" id="pose-panel" aria-label="ポーズ設定"></div>
+
     <div class="tab-panel" id="environment-panel">
       <div class="section-heading"><span>カメラ視点 / 表示</span></div>
       <div class="button-group control-button-group">
@@ -81,16 +85,16 @@
         <button class="small-button" data-background="#00b140" type="button">グリーン</button>
       </div>
       <div class="slider-control">
-        <div class="slider-heading"><label for="light-intensity-input">ライト明るさ</label><span id="light-intensity-value">1.6</span></div>
-        <input id="light-intensity-input" type="range" min="0.4" max="3" step="0.1" value="1.6" />
+        <div class="slider-heading"><button class="slider-reset-label" id="light-intensity-label" type="button">ライト明るさ</button><span id="light-intensity-value">1.6</span></div>
+        <input class="range-control" id="light-intensity-input" type="range" min="0" max="3" step="0.1" value="1.6" />
       </div>
       <div class="slider-control">
-        <div class="slider-heading"><label for="light-angle-input">ライト角度</label><span id="light-angle-value">45°</span></div>
-        <input id="light-angle-input" type="range" min="0" max="360" step="5" value="45" />
+        <div class="slider-heading"><button class="slider-reset-label" id="light-angle-label" type="button">ライト角度</button><span id="light-angle-value">45°</span></div>
+        <input class="range-control" id="light-angle-input" type="range" min="0" max="360" step="5" value="45" />
       </div>
     </div>
   </section>
 
-  <script type="module" src="./src/main.js?v=1.0.1"></script>
+  <script type="module" src="./src/main.js?v=1.1.0"></script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
 
 export function createViewer(container) {
   const scene = new THREE.Scene();
@@ -24,6 +25,13 @@ export function createViewer(container) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 0.85, 0);
   controls.enableDamping = true;
+  const transformControls = new TransformControls(camera, renderer.domElement);
+  const transformHelper = transformControls.getHelper();
+  transformHelper.visible = false;
+  scene.add(transformHelper);
+  transformControls.addEventListener('dragging-changed', event => {
+    controls.enabled = !event.value;
+  });
 
   let animationFrame = 0;
   let cameraTransition = null;
@@ -99,6 +107,7 @@ export function createViewer(container) {
     camera,
     renderer,
     controls,
+    transformControls,
     ambientLight,
     keyLight,
     render: renderFrame,
@@ -114,6 +123,21 @@ export function createViewer(container) {
         target: preset.target.clone()
       };
       start();
+    },
+    setGizmo(object, enabled) {
+      if (enabled && object) {
+        transformControls.attach(object);
+        transformHelper.visible = true;
+      } else {
+        transformControls.detach();
+        transformHelper.visible = false;
+        controls.enabled = true;
+      }
+      renderFrame();
+    },
+    setGizmoMode(mode) {
+      transformControls.setMode(mode);
+      renderFrame();
     },
     setLightIntensity(intensity) {
       keyLight.intensity = intensity;
@@ -142,6 +166,7 @@ export function createViewer(container) {
       window.removeEventListener('resize', handleResize);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       controls.dispose();
+      transformControls.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     }
