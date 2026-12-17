@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <title>3D ポージングスタジオ</title>
-  <link rel="stylesheet" href="./css/app.css?v=1.2.0" />
+  <link rel="stylesheet" href="./css/app.css?v=1.4.0" />
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script type="importmap">
     {
@@ -35,8 +35,6 @@
       </div>
     </div>
     <div class="status-message" id="status-message" role="status">モデルを読み込んでください</div>
-    <div class="pose-status" id="pose-status" hidden>ポーズ: 元の姿勢</div>
-    <div class="expression-status" id="expression-status" hidden>表情: 通常</div>
   </header>
 
   <main class="viewer" id="viewer"></main>
@@ -87,10 +85,47 @@
         <button class="small-button" data-background="#cbd5e1" type="button">スタジオ</button>
         <button class="small-button" data-background="#00b140" type="button">グリーン</button>
       </div>
-      <div class="light-control-list" id="light-controls"></div>
+      <div class="section-heading"><label for="lighting-preset-select">ライティングプリセット</label></div>
+      <select id="lighting-preset-select">
+        <option value="studio">スタジオ標準</option>
+        <option value="gloss">高コントラスト・ツヤ</option>
+        <option value="sunset">夕陽・暖色</option>
+        <option value="moonlight">月光・クール</option>
+        <option value="flat">フラット（色確認用）</option>
+      </select>
+      <details class="environment-details" id="lighting-details">
+        <summary>ライト詳細（3点照明・環境反射・露出・影）</summary>
+        <div class="toggle-row"><label><input id="ibl-enabled" type="checkbox" checked /> 環境反射（IBL）</label></div>
+        <div class="toggle-row"><label><input id="shadow-enabled" type="checkbox" /> ソフトシャドウ</label></div>
+        <div class="light-control-list" id="light-controls"></div>
+        <div class="color-control-row"><label for="key-light-color">キーライト色</label><input id="key-light-color" type="color" value="#ffffff" /></div>
+        <div class="color-control-row"><label for="fill-light-color">フィルライト色</label><input id="fill-light-color" type="color" value="#dbeafe" /></div>
+        <div class="color-control-row"><label for="rim-light-color">リムライト色</label><input id="rim-light-color" type="color" value="#ffffff" /></div>
+      </details>
+      <details class="environment-details" id="material-appearance-details">
+        <summary>肌の質感・マテリアル調整</summary>
+        <label class="environment-select-row">表現モード
+          <select id="appearance-mode-select">
+            <option value="standard">標準</option>
+            <option value="physical">ツヤ・リアル</option>
+            <option value="toon">アニメ調</option>
+          </select>
+        </label>
+        <label class="environment-select-row">調整対象
+          <select id="appearance-scope-select">
+            <option value="all">全体</option>
+            <option value="skin">顔・肌</option>
+            <option value="hair">髪</option>
+            <option value="individual">個別マテリアル</option>
+          </select>
+        </label>
+        <select id="appearance-material-select" aria-label="個別マテリアル" hidden></select>
+        <div class="color-control-row"><label for="appearance-tint">色温度 / ティント</label><input id="appearance-tint" type="color" value="#ffffff" /></div>
+        <div id="appearance-controls"></div>
+      </details>
     </div>
   </section>
 
-  <script type="module" src="./src/main.js?v=1.2.0"></script>
+  <script type="module" src="./src/main.js?v=1.4.0"></script>
 </body>
 </html>

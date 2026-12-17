@@ -1,5 +1,5 @@
-import { POSE_PRESETS } from '../pose/pose-presets.js?v=1.2.0';
-import { createRangeControl } from './range-control.js?v=1.2.0';
+import { POSE_PRESETS } from '../pose/pose-presets.js?v=1.4.0';
+import { createRangeControl } from './range-control.js?v=1.4.0';
 
 function createButton(text, className = 'small-button', ariaLabel = text) {
   const element = document.createElement('button');
@@ -15,32 +15,34 @@ const formatDegrees = value => `${value > 0 ? '+' : ''}${Math.round(value)}°`;
 
 export function createPosePanel(container, callbacks) {
   container.replaceChildren();
-  const presetHeading = document.createElement('div');
-  presetHeading.className = 'pose-section-title';
-  presetHeading.textContent = 'ポーズプリセット (10)';
-  const presetGrid = document.createElement('div');
-  presetGrid.className = 'pose-preset-grid';
-  const presetButtons = new Map();
+  const presetRow = document.createElement('div');
+  presetRow.className = 'pose-picker-row';
+  const presetLabel = document.createElement('label');
+  presetLabel.textContent = 'ポーズ:';
+  const presetSelect = document.createElement('select');
+  presetSelect.className = 'pose-select';
+  presetSelect.id = 'pose-preset-select';
+  presetSelect.setAttribute('aria-label', 'ポーズ');
+  presetLabel.htmlFor = presetSelect.id;
   for (const preset of POSE_PRESETS) {
-    const button = createButton(preset.label, 'pose-preset-button');
-    button.dataset.pose = preset.key;
-    button.addEventListener('click', () => {
-      setPose(preset.key);
-      callbacks.onPreset(preset.key);
-    });
-    presetGrid.appendChild(button);
-    presetButtons.set(preset.key, button);
+    presetSelect.add(new Option(preset.label, preset.key));
   }
+  const resetPoseButton = createButton('リセット', 'small-button pose-reset-button');
+  resetPoseButton.addEventListener('click', () => callbacks.onResetAll());
+  presetSelect.addEventListener('change', () => callbacks.onPreset(presetSelect.value));
+  presetRow.append(presetLabel, presetSelect, resetPoseButton);
 
-  const transformTitle = document.createElement('div');
-  transformTitle.className = 'pose-section-title';
-  transformTitle.textContent = 'モデル移動・回転';
+  const transformDetails = document.createElement('details');
+  transformDetails.className = 'pose-section';
+  const transformSummary = document.createElement('summary');
+  transformSummary.textContent = 'モデル移動・回転';
+  transformDetails.appendChild(transformSummary);
   const transformGrid = document.createElement('div');
   transformGrid.className = 'model-transform-grid';
   const transformRows = new Map();
   const transformAxes = [
     { key: 'x', label: '位置 X', min: -1, max: 1, step: 0.01, format: formatMeters },
-    { key: 'y', label: '位置 Y', min: -0.5, max: 1, step: 0.01, format: formatMeters },
+    { key: 'y', label: '位置 Y', min: -1, max: 1, step: 0.01, format: formatMeters },
     { key: 'z', label: '位置 Z', min: -1, max: 1, step: 0.01, format: formatMeters },
     { key: 'rotationY', label: '回転 Y', min: -180, max: 180, step: 1, stepAmount: 5, format: formatDegrees }
   ];
@@ -54,10 +56,84 @@ export function createPosePanel(container, callbacks) {
     transformRows.set(axis.key, row);
     transformGrid.appendChild(row.element);
   }
+  transformDetails.appendChild(transformGrid);
 
-  const boneTitle = document.createElement('div');
-  boneTitle.className = 'pose-section-title';
-  boneTitle.textContent = 'ボーン手動操作';
+  const boneDetails = document.createElement('details');
+  boneDetails.className = 'pose-section';
+  const boneSummary = document.createElement('summary');
+  boneSummary.textContent = 'ボーン手動操作';
+  boneDetails.appendChild(boneSummary);
+
+  const physicsDetails = document.createElement('details');
+  physicsDetails.className = 'pose-section';
+  const physicsSummary = document.createElement('summary');
+  physicsSummary.textContent = '物理演算（揺れモノ）';
+  physicsDetails.appendChild(physicsSummary);
+  const physicsSettings = {
+    enabled: true,
+    categories: { hair: true, skirt: true, chest: true, other: true },
+    softness: 0.45,
+    damping: 0.65,
+    gravity: 0.35,
+    windStrength: 0,
+    windDirection: 45,
+    colliders: true
+  };
+  const physicsControls = [];
+  const physicsRangeControls = [];
+  function notifyPhysics() {
+    callbacks.onPhysicsChange({ ...physicsSettings, categories: { ...physicsSettings.categories } });
+  }
+  function addPhysicsToggle(label, key, category) {
+    const row = document.createElement('label');
+    row.className = 'toggle-row';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = category ? physicsSettings.categories[category] : physicsSettings[key];
+    input.addEventListener('change', () => {
+      if (category) physicsSettings.categories[category] = input.checked;
+      else physicsSettings[key] = input.checked;
+      notifyPhysics();
+    });
+    row.append(input, document.createTextNode(label));
+    physicsControls.push(input);
+    physicsDetails.appendChild(row);
+  }
+  addPhysicsToggle('物理演算', 'enabled');
+  for (const [category, label] of [
+    ['hair', '髪'],
+    ['skirt', 'スカート・裾'],
+    ['chest', '胸'],
+    ['other', 'その他']
+  ]) addPhysicsToggle(label, '', category);
+  const physicsRanges = [
+    { key: 'softness', label: '揺れやすさ / 柔らかさ', min: 0, max: 1, step: 0.05, stepAmount: 0.05, value: 0.45 },
+    { key: 'damping', label: '減衰（収まり）', min: 0, max: 1, step: 0.05, stepAmount: 0.05, value: 0.65 },
+    { key: 'gravity', label: '重力', min: 0, max: 2, step: 0.05, stepAmount: 0.1, value: 0.35 },
+    { key: 'windStrength', label: '風の強さ', min: 0, max: 2, step: 0.1, stepAmount: 0.1, value: 0 },
+    { key: 'windDirection', label: '風向き', min: 0, max: 360, step: 5, stepAmount: 5, value: 45, format: value => `${Math.round(value)}°` }
+  ];
+  for (const setting of physicsRanges) {
+    const { key, ...options } = setting;
+    const row = createRangeControl({
+      ...options,
+      onChange: value => {
+        physicsSettings[key] = value;
+        notifyPhysics();
+      }
+    });
+    physicsRangeControls.push(row);
+    physicsDetails.appendChild(row.element);
+  }
+  addPhysicsToggle('簡易コライダー', 'colliders');
+  const springCount = document.createElement('div');
+  springCount.className = 'spring-count';
+  springCount.textContent = '揺れボーン未検出';
+  physicsDetails.appendChild(springCount);
+  const springResetButton = createButton('揺れリセット', 'small-button');
+  springResetButton.addEventListener('click', () => callbacks.onPhysicsReset());
+  physicsDetails.appendChild(springResetButton);
+
   const boneSelect = document.createElement('select');
   boneSelect.className = 'bone-select';
   boneSelect.setAttribute('aria-label', '部位選択');
@@ -148,17 +224,11 @@ export function createPosePanel(container, callbacks) {
   const copyButton = createButton('ポーズ値コピー', 'pose-action-button pose-copy-button');
   copyButton.addEventListener('click', () => callbacks.onCopyPose());
 
-  container.append(
-    presetHeading, presetGrid,
-    transformTitle, transformGrid,
-    boneTitle, boneSelect, boneAxes, actionRow, copyButton, gizmoModes
-  );
+  boneDetails.append(boneSelect, boneAxes, actionRow, copyButton, gizmoModes);
+  container.append(presetRow, transformDetails, boneDetails, physicsDetails);
 
   function setPose(key) {
-    for (const [presetKey, button] of presetButtons) {
-      button.classList.toggle('is-active', presetKey === key);
-      button.setAttribute('aria-pressed', String(presetKey === key));
-    }
+    presetSelect.value = key;
   }
 
   function setRootValues(values) {
@@ -171,7 +241,11 @@ export function createPosePanel(container, callbacks) {
 
   function setBones(bones, hasModel = bones.length > 0) {
     boneRows.splice(0, boneRows.length, ...bones);
-    for (const button of presetButtons.values()) button.disabled = bones.length === 0;
+    presetSelect.disabled = !hasModel;
+    resetPoseButton.disabled = !hasModel;
+    for (const control of physicsControls) control.disabled = !hasModel;
+    for (const control of physicsRangeControls) control.setDisabled(!hasModel);
+    springResetButton.disabled = !hasModel;
     for (const row of transformRows.values()) row.setDisabled(!hasModel);
     for (const row of boneAxisRows.values()) row.setDisabled(bones.length === 0);
     boneSelect.replaceChildren();
@@ -192,6 +266,14 @@ export function createPosePanel(container, callbacks) {
     } else {
       callbacks.onBoneSelect(null);
       setBoneRotation(null);
+    }
+
+    function setSpringCounts(counts) {
+      const labels = [['hair', '髪'], ['skirt', '裾'], ['chest', '胸'], ['other', 'その他']];
+      const total = labels.reduce((sum, [key]) => sum + (counts[key] || 0), 0);
+      springCount.textContent = total
+        ? labels.filter(([key]) => counts[key]).map(([key, label]) => `${label} ${counts[key]}`).join(' / ')
+        : '揺れボーン未検出';
     }
   }
 
@@ -214,6 +296,7 @@ export function createPosePanel(container, callbacks) {
     setBones,
     setBoneRotation,
     setAllBoneValues,
-    setGizmoEnabled
+    setGizmoEnabled,
+    setSpringCounts
   };
 }

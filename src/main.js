@@ -1,22 +1,25 @@
 import * as THREE from 'three';
-import { createViewer } from './core/viewer.js?v=1.2.0';
-import { loadModelInput, loadModelFolder } from './loaders/model-loader.js?v=1.2.0';
+import { createViewer } from './core/viewer.js?v=1.4.0';
+import { loadModelInput, loadModelFolder } from './loaders/model-loader.js?v=1.4.0';
 import {
   createModelRecord,
   disposeModel,
   replaceMaterialTexture,
   setModelWireframe
-} from './model/model-manager.js?v=1.2.0';
+} from './model/model-manager.js?v=1.4.0';
+import { applyMaterialAppearance } from './model/material-appearance.js?v=1.4.0';
+import { matchesMaterialScope } from './model/material-selection.js?v=1.4.0';
 import {
   applyExpressionPreset,
   describeMorphName,
   EXPRESSION_PRESETS,
   resolveExpressionPresets
-} from './model/expression-presets.js?v=1.2.0';
-import { getPosePreset } from './pose/pose-presets.js?v=1.2.0';
-import { createPoseRig } from './pose/pose-rig.js?v=1.2.0';
-import { createPosePanel } from './ui/pose-panel.js?v=1.2.0';
-import { createRangeControl } from './ui/range-control.js?v=1.2.0';
+} from './model/expression-presets.js?v=1.4.0';
+import { getPosePreset } from './pose/pose-presets.js?v=1.4.0';
+import { createPoseRig } from './pose/pose-rig.js?v=1.4.0';
+import { createSpringRig } from './physics/spring-rig.js?v=1.4.0';
+import { createPosePanel } from './ui/pose-panel.js?v=1.4.0';
+import { createRangeControl } from './ui/range-control.js?v=1.4.0';
 
 const getElement = id => document.getElementById(id);
 const viewer = createViewer(getElement('viewer'));
@@ -28,6 +31,21 @@ let currentPoseKey = 'orig';
 let rootBaseline = null;
 let selectedBone = null;
 let currentExpressionKey = 'normal';
+let springRig = null;
+let shadowEnabled = false;
+const appearanceSettings = {
+  mode: 'standard',
+  scope: 'all',
+  selectedIndex: -1,
+  adjustments: {
+    roughness: 0.55,
+    clearcoat: 0.2,
+    clearcoatRoughness: 0.35,
+    brightness: 1,
+    tint: '#ffffff',
+    normalScale: 1
+  }
+};
 
 const posePanel = createPosePanel(getElement('pose-panel'), {
   onPreset: applyPosePreset,
@@ -38,42 +56,57 @@ const posePanel = createPosePanel(getElement('pose-panel'), {
   onResetAll: resetAllPose,
   onMirror: mirrorBone,
   onCopyPose: copyPoseValues,
+  onPhysicsChange: updatePhysicsSettings,
+  onPhysicsReset: () => springRig?.reset(),
   onGizmoToggle: enabled => viewer.setGizmo(currentModel?.root, enabled && Boolean(currentModel)),
   onGizmoMode: mode => viewer.setGizmoMode(mode)
 });
 posePanel.setBones([]);
+posePanel.setSpringCounts({});
 posePanel.setPose('orig');
 posePanel.setGizmoEnabled(false);
 viewer.transformControls.addEventListener('objectChange', syncTransformControls);
+viewer.setAnimationUpdate(deltaTime => springRig?.update(deltaTime));
+viewer.setOnResume(() => springRig?.reset());
 renderExpressionPresets();
 
 function setStatus(message) {
   getElement('status-message').textContent = message;
 }
 
+function updateModelBadge() {
+  if (!currentModel) return;
+  const expression = EXPRESSION_PRESETS.find(item => item.key === currentExpressionKey)
+    || EXPRESSION_PRESETS[0];
+  getElement('status-message').textContent =
+    `${currentModel.name} ・ ${getPosePreset(currentPoseKey).label} ・ ${expression.label}`;
+}
+
 function setPoseStatus(key) {
-  const badge = getElement('pose-status');
-  badge.textContent = `ポーズ: ${getPosePreset(key).detail}`;
-  badge.hidden = !currentModel;
+  currentPoseKey = key;
+  updateModelBadge();
 }
 
 function setExpressionStatus(key) {
-  const badge = getElement('expression-status');
-  const preset = EXPRESSION_PRESETS.find(item => item.key === key) || EXPRESSION_PRESETS[0];
-  badge.textContent = `表情: ${preset.label}`;
-  badge.hidden = !currentModel;
+  currentExpressionKey = key;
+  updateModelBadge();
 }
 
 function applyPosePreset(key) {
   if (!poseRig) return;
-  const preset = poseRig.applyPreset(key);
-  currentPoseKey = preset.key;
-  posePanel.setPose(currentPoseKey);
-  posePanel.setBoneRotation(selectedBone);
+  const preset = getPosePreset(key);
   if (rootBaseline) {
     currentModel.root.position.copy(rootBaseline.position);
     currentModel.root.rotation.y = rootBaseline.rotationY
       + THREE.MathUtils.degToRad(preset.modelRotationY || 0);
+  }
+  poseRig.applyPreset(key);
+  springRig?.capturePose();
+  if (preset.key === 'orig') springRig?.reset();
+  currentPoseKey = preset.key;
+  posePanel.setPose(currentPoseKey);
+  posePanel.setBoneRotation(selectedBone);
+  if (rootBaseline) {
     posePanel.setRootValues({
       x: 0,
       y: 0,
@@ -116,16 +149,20 @@ function syncTransformControls() {
 
 function setBoneRotation(record, degrees) {
   poseRig?.setManualRotation(record, degrees);
+  springRig?.capturePose();
   viewer.render();
 }
 
 function resetBone(record) {
   poseRig?.resetBone(record);
+  springRig?.capturePose();
   viewer.render();
 }
 
 function resetAllPose() {
   poseRig?.resetAll();
+  springRig?.capturePose();
+  springRig?.reset();
   currentPoseKey = 'orig';
   posePanel.setPose(currentPoseKey);
   posePanel.setAllBoneValues();
@@ -191,6 +228,7 @@ function renderExpressionPresets() {
 function disposeCurrentModel() {
   if (!currentModel) return;
   viewer.setGizmo(null, false);
+  springRig = null;
   viewer.scene.remove(currentModel.root);
   disposeModel(currentModel);
   currentModel = null;
@@ -234,14 +272,17 @@ function renderMaterials() {
   const materialList = getElement('material-list');
   const materialSelect = getElement('material-select');
   const textureSelect = getElement('texture-select');
+  const appearanceSelect = getElement('appearance-material-select');
   const textureControls = getElement('texture-controls');
   materialList.replaceChildren();
   materialSelect.replaceChildren();
   textureSelect.replaceChildren();
+  appearanceSelect.replaceChildren();
 
   if (!currentModel) {
     materialList.textContent = 'モデルを読み込むとマテリアルが表示されます';
     textureControls.hidden = true;
+    appearanceSelect.hidden = true;
     return;
   }
 
@@ -252,17 +293,22 @@ function renderMaterials() {
     button.textContent = materialRecord.name;
     button.setAttribute('aria-pressed', String(materialRecord.material.visible));
     button.addEventListener('click', () => {
-      materialRecord.material.visible = !materialRecord.material.visible;
-      button.setAttribute('aria-pressed', String(materialRecord.material.visible));
+      const visible = !materialRecord.material.visible;
+      materialRecord.material.visible = visible;
+      materialRecord.originalMaterial.visible = visible;
+      button.setAttribute('aria-pressed', String(visible));
     });
     materialList.appendChild(button);
     materialSelect.add(new Option(materialRecord.name, String(index)));
+    appearanceSelect.add(new Option(materialRecord.name, String(index)));
   });
 
   currentModel.textureEntries.forEach((entry, index) => {
     textureSelect.add(new Option(entry.name, String(index)));
   });
   textureControls.hidden = !currentModel.materials.length || !currentModel.textureEntries.length;
+  appearanceSelect.hidden = appearanceSettings.scope !== 'individual';
+  appearanceSelect.value = String(appearanceSettings.selectedIndex < 0 ? 0 : appearanceSettings.selectedIndex);
 }
 
 function renderModelControls() {
@@ -270,6 +316,30 @@ function renderModelControls() {
   renderMaterials();
   renderExpressionPresets();
   renderBlendShapes();
+  getElement('appearance-mode-select').disabled = !currentModel;
+  getElement('appearance-scope-select').disabled = !currentModel;
+  getElement('appearance-material-select').disabled = !currentModel;
+  applyAppearance();
+}
+
+function updatePhysicsSettings(settings) {
+  if (!springRig) return;
+  Object.assign(springRig.settings, settings);
+  springRig.settings.categories = { ...settings.categories };
+  if (!settings.enabled) springRig.reset();
+}
+
+function applyAppearance() {
+  if (!currentModel) return;
+  appearanceSettings.mode = getElement('appearance-mode-select').value;
+  appearanceSettings.scope = getElement('appearance-scope-select').value;
+  appearanceSettings.selectedIndex = Number(getElement('appearance-material-select').value);
+  applyMaterialAppearance(currentModel, appearanceSettings);
+  const targetedMaterials = currentModel.materials.filter((material, index) =>
+    matchesMaterialScope(material, appearanceSettings.scope, appearanceSettings.selectedIndex, index));
+  const normalMapAvailable = targetedMaterials.some(({ originalMaterial }) => Boolean(originalMaterial.normalMap));
+  getElement('normal-strength-control').hidden = !normalMapAvailable;
+  viewer.render();
 }
 
 async function loadModelResult(loadOperation) {
@@ -287,6 +357,7 @@ async function loadModelResult(loadOperation) {
 
     const previousModel = currentModel;
     viewer.setGizmo(null, false);
+    springRig = null;
     currentModel = modelRecord;
     viewer.scene.add(currentModel.root);
     installed = true;
@@ -295,6 +366,9 @@ async function loadModelResult(loadOperation) {
       disposeModel(previousModel);
     }
     poseRig = createPoseRig(currentModel.root);
+    springRig = createSpringRig(currentModel.root, poseRig.mappedBones.map(record => record.bone));
+    posePanel.setSpringCounts(springRig.counts());
+    console.debug('[Spring bones]', currentModel.name, springRig.counts());
     console.debug('[Morph targets]', currentModel.name, currentModel.blendShapes.map(shape => shape.name));
     console.debug(
       '[Expression preset mappings]',
@@ -312,12 +386,14 @@ async function loadModelResult(loadOperation) {
     applyExpressionPreset('normal', currentModel.blendShapes);
     posePanel.setBones(poseRig.mappedBones, true);
     posePanel.setGizmoEnabled(false);
+    viewer.setShadowEnabled(shadowEnabled, currentModel);
     applyPosePreset('orig');
     setExpressionStatus(currentExpressionKey);
     setPoseStatus(currentPoseKey);
     renderModelControls();
     viewer.render();
     setStatus(`モデル読込完了: ${currentModel.name}`);
+    updateModelBadge();
   } catch (error) {
     if (!installed) {
       if (modelRecord) disposeModel(modelRecord);
@@ -358,7 +434,10 @@ getElement('apply-texture-button').addEventListener('click', async () => {
   const model = currentModel;
   try {
     await replaceMaterialTexture(model, materialRecord, textureEntry);
-    if (currentModel === model) viewer.render();
+    if (currentModel === model) {
+      applyAppearance();
+      viewer.render();
+    }
   } catch (error) {
     console.error(error);
     setStatus(`テクスチャ読込エラー: ${error.message || error}`);
@@ -398,28 +477,82 @@ document.querySelectorAll('[data-background]').forEach(button => {
 
 const lightControls = getElement('light-controls');
 lightControls.replaceChildren();
-lightControls.append(
-  createRangeControl({
-    label: 'ライト明るさ',
-    min: 0,
-    max: 3,
-    step: 0.1,
-    stepAmount: 0.1,
-    value: 1.6,
-    format: value => value.toFixed(1),
-    onChange: value => viewer.setLightIntensity(value)
-  }).element,
-  createRangeControl({
-    label: 'ライト角度',
-    min: 0,
-    max: 360,
-    step: 5,
-    stepAmount: 5,
-    value: 45,
-    format: value => `${Math.round(value)}°`,
-    onChange: value => viewer.setLightAngle(value)
-  }).element
-);
+const lightingRangeControls = new Map();
+function addLightingRange(key, options, onChange) {
+  const control = createRangeControl({ ...options, onChange });
+  lightingRangeControls.set(key, control);
+  lightControls.append(control.element);
+}
+addLightingRange('key', { label: 'キーライト強さ', min: 0, max: 3, step: 0.1, value: 1.6, format: value => value.toFixed(1) },
+  value => viewer.setLightValue('key', value));
+addLightingRange('angle', { label: 'キーライト角度', min: 0, max: 360, step: 5, stepAmount: 5, value: 45, format: value => `${Math.round(value)}°` },
+  value => viewer.setLightAngle(value));
+addLightingRange('fill', { label: 'フィルライト強さ', min: 0, max: 2, step: 0.1, value: 0.6, format: value => value.toFixed(1) },
+  value => viewer.setLightValue('fill', value));
+addLightingRange('rim', { label: 'リムライト強さ', min: 0, max: 2, step: 0.1, value: 0.5, format: value => value.toFixed(1) },
+  value => viewer.setLightValue('rim', value));
+addLightingRange('environment', { label: '環境反射の強さ', min: 0, max: 2, step: 0.1, value: 0.7, format: value => value.toFixed(1) },
+  value => viewer.setEnvironmentIntensity(value));
+addLightingRange('exposure', { label: '露出', min: 0.5, max: 2, step: 0.05, value: 1, format: value => value.toFixed(2) },
+  value => viewer.setToneExposure(value));
+viewer.setEnvironmentEnabled(true);
+viewer.setLightingPreset('studio');
+getElement('lighting-preset-select').addEventListener('change', event => {
+  const preset = viewer.setLightingPreset(event.currentTarget.value);
+  if (!preset) return;
+  for (const [key, value] of [
+    ['key', preset.key],
+    ['fill', preset.fill],
+    ['rim', preset.rim],
+    ['exposure', preset.exposure],
+    ['environment', preset.environment],
+    ['angle', preset.angle]
+  ]) lightingRangeControls.get(key).setValue(value);
+  for (const [id, color] of [
+    ['key-light-color', preset.keyColor],
+    ['fill-light-color', preset.fillColor],
+    ['rim-light-color', preset.rimColor]
+  ]) getElement(id).value = color;
+});
+getElement('ibl-enabled').addEventListener('change', event => viewer.setEnvironmentEnabled(event.currentTarget.checked));
+getElement('shadow-enabled').addEventListener('change', event => {
+  shadowEnabled = event.currentTarget.checked;
+  viewer.setShadowEnabled(shadowEnabled, currentModel);
+});
+for (const [id, light] of [['key-light-color', 'key'], ['fill-light-color', 'fill'], ['rim-light-color', 'rim']]) {
+  getElement(id).addEventListener('input', event => viewer.setLightColor(light, event.currentTarget.value));
+}
+
+const appearanceControls = getElement('appearance-controls');
+for (const [key, config] of [
+  ['roughness', { label: '粗さ（ツヤ）', min: 0, max: 1, step: 0.05, value: 0.55 }],
+  ['clearcoat', { label: 'クリアコート強度', min: 0, max: 1, step: 0.05, value: 0.2 }],
+  ['clearcoatRoughness', { label: 'クリアコート滑らかさ', min: 0, max: 1, step: 0.05, value: 0.35 }],
+  ['brightness', { label: '明るさ補正', min: 0.5, max: 1.5, step: 0.05, value: 1 }],
+  ['normalScale', { label: 'ノーマル強度', min: 0, max: 2, step: 0.1, value: 1 }]
+]) {
+  const row = createRangeControl({
+    ...config,
+    format: value => value.toFixed(2),
+    className: key === 'normalScale' ? 'normal-strength-control' : '',
+    onChange: value => {
+      appearanceSettings.adjustments[key] = value;
+      applyAppearance();
+    }
+  });
+  if (key === 'normalScale') row.element.id = 'normal-strength-control';
+  appearanceControls.appendChild(row.element);
+}
+getElement('appearance-tint').addEventListener('input', event => {
+  appearanceSettings.adjustments.tint = event.currentTarget.value;
+  applyAppearance();
+});
+getElement('appearance-mode-select').addEventListener('change', applyAppearance);
+getElement('appearance-scope-select').addEventListener('change', () => {
+  getElement('appearance-material-select').hidden = getElement('appearance-scope-select').value !== 'individual';
+  applyAppearance();
+});
+getElement('appearance-material-select').addEventListener('change', applyAppearance);
 
 getElement('hide-ui-button').addEventListener('click', () => document.body.classList.add('ui-hidden'));
 getElement('show-ui-button').addEventListener('click', () => document.body.classList.remove('ui-hidden'));
