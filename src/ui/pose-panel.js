@@ -1,5 +1,5 @@
-import { POSE_PRESETS } from '../pose/pose-presets.js?v=1.4.0';
-import { createRangeControl } from './range-control.js?v=1.4.0';
+import { POSE_PRESETS } from '../pose/pose-presets.js?v=1.5.0';
+import { createRangeControl } from './range-control.js?v=1.5.0';
 
 function createButton(text, className = 'small-button', ariaLabel = text) {
   const element = document.createElement('button');

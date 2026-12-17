@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { existingColorMapIssue, selectTextureEntry } from './texture-matching.js';
-import { getFootCenterOffset, getNormalizedScale } from './model-normalization.js?v=1.4.0';
-import { disposeMaterialAppearance } from './material-appearance.js?v=1.4.0';
+import { getFootCenterOffset, getNormalizedScale } from './model-normalization.js?v=1.5.0';
+import { disposeMaterialAppearance } from './material-appearance.js?v=1.5.0';
 
 function collectTextures(value, textures, visited = new Set()) {
   if (!value || typeof value !== 'object' || visited.has(value)) return;
@@ -32,7 +32,7 @@ function modelTextures(model) {
   return textures;
 }
 
-export async function createModelRecord(loadedModel, isWireframe = false) {
+export async function createModelRecord(loadedModel, isWireframe = false, reportProgress) {
   const { root: modelRoot, bundle, textureEntries } = loadedModel;
   const initialBounds = new THREE.Box3().setFromObject(modelRoot);
   const initialSize = initialBounds.getSize(new THREE.Vector3());
@@ -116,7 +116,7 @@ export async function createModelRecord(loadedModel, isWireframe = false) {
   });
 
   const textureLoader = new THREE.TextureLoader();
-  for (const materialRecord of record.materials) {
+  for (const [materialIndex, materialRecord] of record.materials.entries()) {
     const material = materialRecord.material;
     const mapIssue = existingColorMapIssue(material);
     if (!mapIssue) {
@@ -129,6 +129,10 @@ export async function createModelRecord(loadedModel, isWireframe = false) {
       continue;
     }
     const textureUrl = await bundle.getUrl(textureEntry);
+    reportProgress?.(
+      92 + Math.round(((materialIndex + 1) / Math.max(record.materials.length, 1)) * 6),
+      `マテリアル割当中 (${materialIndex + 1}/${record.materials.length})`
+    );
     const texture = await textureLoader.loadAsync(textureUrl);
     texture.colorSpace = THREE.SRGBColorSpace;
     const oldTexture = material.map;

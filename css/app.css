@@ -118,6 +118,28 @@ input[type="file"] {
   white-space: nowrap;
 }
 
+.load-progress {
+  width: min(280px, calc(100vw - 24px));
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, .16);
+  opacity: 1;
+}
+
+.load-progress-bar {
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: #60a5fa;
+  transition: width .18s ease;
+}
+
+.load-progress.is-error .load-progress-bar {
+  width: 100% !important;
+  background: #ef4444;
+}
+
 .ui-show-button {
   position: fixed;
   z-index: 30;

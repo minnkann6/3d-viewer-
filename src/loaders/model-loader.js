@@ -124,9 +124,11 @@ async function readUnityPackage(file) {
   return entries;
 }
 
-async function readZip(file) {
+async function readZip(file, reportProgress) {
   if (!window.JSZip) throw new Error('ZIP読込ライブラリ(JSZip)を読み込めませんでした');
-  const zip = await window.JSZip.loadAsync(file);
+  const zip = await window.JSZip.loadAsync(file, {
+    onUpdate: progress => reportProgress?.(10 + Math.round(progress.percent * 0.35), 'アーカイブ展開中...')
+  });
   const entries = [];
   zip.forEach((path, item) => {
     if (item.dir) return;
@@ -139,23 +141,23 @@ async function readZip(file) {
   return entries;
 }
 
-async function entriesForFile(file) {
+async function entriesForFile(file, reportProgress) {
   if (/\.unitypackage$/i.test(file.name)) return readUnityPackage(file);
-  if (/\.zip$/i.test(file.name)) return readZip(file);
+  if (/\.zip$/i.test(file.name)) return readZip(file, reportProgress);
   return [makeFileEntry(file)];
 }
 
-export async function loadModelInput(file, reportStatus) {
-  const entries = await entriesForFile(file);
-  return loadModelEntries(entries, reportStatus);
+export async function loadModelInput(file, reportStatus, reportProgress) {
+  const entries = await entriesForFile(file, reportProgress);
+  return loadModelEntries(entries, reportStatus, reportProgress);
 }
 
-export async function loadModelFolder(files, reportStatus) {
+export async function loadModelFolder(files, reportStatus, reportProgress) {
   const entries = Array.from(files, file => makeFileEntry(file));
-  return loadModelEntries(entries, reportStatus);
+  return loadModelEntries(entries, reportStatus, reportProgress);
 }
 
-export async function loadModelEntries(entries, reportStatus) {
+export async function loadModelEntries(entries, reportStatus, reportProgress) {
   const modelEntries = entries
     .filter(entry => MODEL_EXTENSION.test(entry.name) && !entry.name.startsWith('__MACOSX'))
     .sort((left, right) => (right.size || 0) - (left.size || 0));
@@ -165,11 +167,16 @@ export async function loadModelEntries(entries, reportStatus) {
   const selectedModel = modelEntries[0];
   const fileName = selectedModel.name.split(/[\\/]/).pop();
   reportStatus(`読込中: ${fileName}...`);
+  reportProgress?.(45, `読込中: ${fileName}`);
 
   try {
     const textureUrls = new Map();
-    for (const textureEntry of bundle.textures) {
+    for (const [index, textureEntry] of bundle.textures.entries()) {
       textureUrls.set(textureEntry, await bundle.getUrl(textureEntry));
+      const textureProgress = bundle.textures.length
+        ? 45 + Math.round(((index + 1) / bundle.textures.length) * 20)
+        : 65;
+      reportProgress?.(textureProgress, `テクスチャ読込中 (${index + 1}/${bundle.textures.length})`);
     }
 
     const loadingManager = new THREE.LoadingManager();
@@ -186,7 +193,13 @@ export async function loadModelEntries(entries, reportStatus) {
     const loader = /\.(glb|gltf)$/i.test(fileName)
       ? new GLTFLoader(loadingManager)
       : new FBXLoader(loadingManager);
-    const loadedObject = await loader.loadAsync(modelUrl);
+    reportProgress?.(65, 'モデル解析中...');
+    const loadedObject = await loader.loadAsync(modelUrl, event => {
+      if (event.total) {
+        const percent = 65 + Math.round((event.loaded / event.total) * 25);
+        reportProgress?.(percent, `モデル読込中 (${Math.round(event.loaded / 1024)} KB)`);
+      }
+    });
     const modelRoot = loadedObject.scene || loadedObject;
     return {
       root: modelRoot,
@@ -196,6 +209,9 @@ export async function loadModelEntries(entries, reportStatus) {
     };
   } catch (error) {
     bundle.dispose();
-    throw error instanceof Error ? error : new Error(`モデル読込に失敗しました: ${fileName}`);
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(detail
+      ? `モデル読込に失敗しました: ${fileName} (${detail})`
+      : `モデル読込に失敗しました: ${fileName}`);
   }
 }
