@@ -44,14 +44,20 @@ test('maps J_Bip humanoid aliases with stable left/right roles', () => {
   for (const [name, role] of mapped) assert.equal(normalizeBoneRole(name)?.role, role, name);
 });
 
-test('defines ten presets with wind vectors and an original-pose default', () => {
+test('defines only three restrained presets with an original-pose default', () => {
   assert.deepEqual(POSE_PRESETS.map(preset => preset.key), [
-    'orig', 'hero_stand', 'oblique_look', 'wall_lean', 'crown_pray',
-    'model_stand', 'hip', 'arms_cross', 'sit', 'dash'
+    'orig', 'hero_stand', 'oblique_look'
   ]);
   assert.deepEqual(POSE_PRESETS[0].rotations, {});
   for (const preset of POSE_PRESETS) {
     assert.equal(preset.wind.length, 3, preset.key);
     assert.ok(preset.wind.every(Number.isFinite), preset.key);
   }
+  assert.equal(POSE_PRESETS[0].modelRotationY || 0, 0);
+  assert.equal(POSE_PRESETS[1].modelRotationY, 0);
+  assert.equal(POSE_PRESETS[2].modelRotationY, -25);
+  assert.deepEqual(POSE_PRESETS[2].rotations, {
+    neck: [0, 18, 0],
+    head: [0, 7, 0]
+  });
 });

@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { getPosePreset } from './pose-presets.js?v=1.2.0';
-import { normalizeBoneRole } from './bone-mapping.js?v=1.2.0';
+import { getPosePreset } from './pose-presets.js?v=1.4.0';
+import { normalizeBoneRole } from './bone-mapping.js?v=1.4.0';
 import {
   buildCharacterBasis,
   characterDeltaToLocal,
   inverseQuaternion,
   rotateVectorByQuaternion
-} from './pose-space.js?v=1.2.0';
+} from './pose-space.js?v=1.4.0';
 
 function quaternionArray(quaternion) {
   return [quaternion.x, quaternion.y, quaternion.z, quaternion.w];
@@ -61,6 +61,20 @@ export function createPoseRig(root) {
     rightShoulder: worldPosition('clavicleR')
   });
   console.debug('[Pose rig] character basis', basis);
+  const modelRoot = root.children[0] || null;
+
+  function boneDirections() {
+    root.updateMatrixWorld(true);
+    return Object.fromEntries(['pelvis', 'chest', 'neck', 'head', 'upperArmL', 'upperArmR']
+      .map(role => {
+        const record = parts.get(role);
+        if (!record) return [role, null];
+        const direction = new THREE.Vector3(0, 0, 1)
+          .applyQuaternion(record.bone.getWorldQuaternion(new THREE.Quaternion()))
+          .normalize();
+        return [role, vectorArray(direction)];
+      }));
+  }
 
   function resetBone(record) {
     if (!record) return;
@@ -88,6 +102,7 @@ export function createPoseRig(root) {
   }
 
   function applyPreset(key) {
+    const directionsBefore = boneDirections();
     resetAll();
     const preset = getPosePreset(key);
     for (const [role, rotation] of Object.entries(preset.rotations)) {
@@ -95,6 +110,20 @@ export function createPoseRig(root) {
       if (record) setBoneRotation(record, rotation, basis);
     }
     setPelvisOffset(preset.pelvisOffsetY || 0);
+    root.updateMatrixWorld(true);
+    console.debug('[Pose diagnostics]', {
+      preset: preset.key,
+      pivotOrigin: root.getWorldPosition(new THREE.Vector3()).toArray(),
+      modelRootPosition: modelRoot?.position.toArray() || null,
+      modelRootScale: modelRoot?.scale.toArray() || null,
+      characterBasis: {
+        left: basis.left,
+        up: basis.up,
+        forward: basis.forward
+      },
+      boneWorldForwardBefore: directionsBefore,
+      boneWorldForwardAfter: boneDirections()
+    });
     return preset;
   }
 

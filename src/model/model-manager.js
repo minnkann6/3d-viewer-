@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { existingColorMapIssue, selectTextureEntry } from './texture-matching.js';
+import { getFootCenterOffset, getNormalizedScale } from './model-normalization.js?v=1.4.0';
+import { disposeMaterialAppearance } from './material-appearance.js?v=1.4.0';
 
 function collectTextures(value, textures, visited = new Set()) {
   if (!value || typeof value !== 'object' || visited.has(value)) return;
@@ -17,6 +19,10 @@ function collectTextures(value, textures, visited = new Set()) {
 
 function modelTextures(model) {
   const textures = new Set();
+  for (const record of model.materials || []) {
+    collectTextures(record.originalMaterial, textures);
+    if (record.material !== record.originalMaterial) collectTextures(record.material, textures);
+  }
   model.root.traverse(object => {
     if (!object.isMesh) return;
     for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
@@ -27,18 +33,21 @@ function modelTextures(model) {
 }
 
 export async function createModelRecord(loadedModel, isWireframe = false) {
-  const { root, bundle, textureEntries } = loadedModel;
-  const initialBounds = new THREE.Box3().setFromObject(root);
+  const { root: modelRoot, bundle, textureEntries } = loadedModel;
+  const initialBounds = new THREE.Box3().setFromObject(modelRoot);
   const initialSize = initialBounds.getSize(new THREE.Vector3());
-  root.scale.setScalar(1.7 / (initialSize.y || 1));
+  modelRoot.scale.fromArray(getNormalizedScale(modelRoot.scale.toArray(), initialSize.y));
 
-  const bounds = new THREE.Box3().setFromObject(root);
+  const bounds = new THREE.Box3().setFromObject(modelRoot);
   const center = bounds.getCenter(new THREE.Vector3());
-  root.position.set(-center.x, -bounds.min.y, -center.z);
+  modelRoot.position.add(new THREE.Vector3(...getFootCenterOffset(center, bounds.min.y)));
+  const modelPivot = new THREE.Object3D();
+  modelPivot.name = `${loadedModel.name} Pivot`;
+  modelPivot.add(modelRoot);
 
   const materials = new Map();
   const blendShapes = [];
-  root.traverse(object => {
+  modelRoot.traverse(object => {
     if (!object.isMesh) return;
     if (object.geometry?.attributes.color) object.geometry.deleteAttribute('color');
     if (object.geometry?.attributes.position && !object.geometry.attributes.normal) {
@@ -82,6 +91,7 @@ export async function createModelRecord(loadedModel, isWireframe = false) {
       material.needsUpdate = true;
       materials.set(material, {
         material,
+        originalMaterial: material,
         name: displayName,
         meshes: [object]
       });
@@ -90,13 +100,20 @@ export async function createModelRecord(loadedModel, isWireframe = false) {
 
   const record = {
     name: loadedModel.name,
-    root,
+    root: modelPivot,
+    modelRoot,
     bundle,
     materials: Array.from(materials.values()),
     blendShapes,
     textureEntries,
     additionalTextures: new Set()
   };
+  console.debug('[Model normalization]', loadedModel.name, {
+    pivotOrigin: modelPivot.position.toArray(),
+    modelRootPosition: modelRoot.position.toArray(),
+    modelRootScale: modelRoot.scale.toArray(),
+    normalizedHeight: new THREE.Box3().setFromObject(modelRoot).getSize(new THREE.Vector3()).y
+  });
 
   const textureLoader = new THREE.TextureLoader();
   for (const materialRecord of record.materials) {
@@ -130,10 +147,16 @@ export async function replaceMaterialTexture(model, materialRecord, textureEntry
   const textureUrl = await model.bundle.getUrl(textureEntry);
   const texture = await new THREE.TextureLoader().loadAsync(textureUrl);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const oldTexture = materialRecord.material.map;
-  materialRecord.material.map = texture;
-  materialRecord.material.color?.setHex(0xffffff);
-  materialRecord.material.needsUpdate = true;
+  const originalMaterial = materialRecord.originalMaterial || materialRecord.material;
+  const oldTexture = originalMaterial.map;
+  originalMaterial.map = texture;
+  originalMaterial.color?.setHex(0xffffff);
+  originalMaterial.needsUpdate = true;
+  if (materialRecord.material !== originalMaterial) {
+    materialRecord.material.map = texture;
+    materialRecord.material.color?.setHex(0xffffff);
+    materialRecord.material.needsUpdate = true;
+  }
   model.additionalTextures.add(texture);
   if (oldTexture && !modelTextures(model).has(oldTexture)) {
     oldTexture.dispose();
@@ -143,6 +166,7 @@ export async function replaceMaterialTexture(model, materialRecord, textureEntry
 
 export function disposeModel(model) {
   if (!model) return;
+  disposeMaterialAppearance(model);
   const geometries = new Set();
   const materials = new Set();
   const textures = modelTextures(model);
@@ -166,8 +190,12 @@ export function disposeModel(model) {
 }
 
 export function setModelWireframe(model, enabled) {
-  for (const { material } of model?.materials || []) {
+  for (const { material, originalMaterial } of model?.materials || []) {
     material.wireframe = enabled;
     material.needsUpdate = true;
+    if (originalMaterial !== material) {
+      originalMaterial.wireframe = enabled;
+      originalMaterial.needsUpdate = true;
+    }
   }
 }
