@@ -1,32 +1,130 @@
-import { createViewer } from './core/viewer.js?v=1.0.1';
-import { loadModelInput, loadModelFolder } from './loaders/model-loader.js?v=1.0.1';
+import * as THREE from 'three';
+import { createViewer } from './core/viewer.js?v=1.1.0';
+import { loadModelInput, loadModelFolder } from './loaders/model-loader.js?v=1.1.0';
 import {
   createModelRecord,
   disposeModel,
   replaceMaterialTexture,
   setModelWireframe
-} from './model/model-manager.js?v=1.0.1';
+} from './model/model-manager.js?v=1.1.0';
+import { getPosePreset } from './pose/pose-presets.js?v=1.1.0';
+import { createPoseRig } from './pose/pose-rig.js?v=1.1.0';
+import { createPosePanel } from './ui/pose-panel.js?v=1.1.0';
 
 const getElement = id => document.getElementById(id);
 const viewer = createViewer(getElement('viewer'));
 let currentModel = null;
 let wireframeEnabled = false;
 let modelLoadSequence = 0;
+let poseRig = null;
+let currentPoseKey = 'orig';
+let rootBaseline = null;
+let selectedBone = null;
+
+const posePanel = createPosePanel(getElement('pose-panel'), {
+  onPreset: applyPosePreset,
+  onTransform: setModelTransform,
+  onBoneSelect: bone => { selectedBone = bone; },
+  onBoneRotation: setBoneRotation,
+  onResetBone: resetBone,
+  onResetAll: resetAllPose,
+  onMirror: mirrorBone,
+  onGizmoToggle: enabled => viewer.setGizmo(currentModel?.root, enabled && Boolean(currentModel)),
+  onGizmoMode: mode => viewer.setGizmoMode(mode)
+});
+posePanel.setBones([]);
+posePanel.setPose('orig');
+posePanel.setGizmoEnabled(false);
+viewer.transformControls.addEventListener('objectChange', syncTransformControls);
 
 function setStatus(message) {
   getElement('status-message').textContent = message;
 }
 
-function emitModelChange() {
-  window.dispatchEvent(new CustomEvent('viewer:modelchange', { detail: currentModel }));
+function setPoseStatus(key) {
+  const badge = getElement('pose-status');
+  badge.textContent = `ポーズ: ${getPosePreset(key).detail}`;
+  badge.hidden = !currentModel;
+}
+
+function applyPosePreset(key) {
+  if (!poseRig) return;
+  const preset = poseRig.applyPreset(key);
+  currentPoseKey = preset.key;
+  posePanel.setPose(currentPoseKey);
+  posePanel.setBoneRotation(selectedBone);
+  setPoseStatus(currentPoseKey);
+  viewer.render();
+}
+
+function resetRootTransform() {
+  if (!currentModel || !rootBaseline) return;
+  currentModel.root.position.copy(rootBaseline.position);
+  currentModel.root.rotation.y = rootBaseline.rotationY;
+  posePanel.setRootValues({ x: 0, y: 0, z: 0, rotationY: 0 });
+}
+
+function setModelTransform(axis, value) {
+  if (!currentModel || !rootBaseline) return;
+  const root = currentModel.root;
+  if (axis === 'rotationY') {
+    root.rotation.y = rootBaseline.rotationY + THREE.MathUtils.degToRad(value);
+  } else {
+    root.position[axis] = rootBaseline.position[axis] + value;
+  }
+  viewer.render();
+}
+
+function syncTransformControls() {
+  if (!currentModel || !rootBaseline) return;
+  const root = currentModel.root;
+  posePanel.setRootValues({
+    x: root.position.x - rootBaseline.position.x,
+    y: root.position.y - rootBaseline.position.y,
+    z: root.position.z - rootBaseline.position.z,
+    rotationY: THREE.MathUtils.radToDeg(root.rotation.y - rootBaseline.rotationY)
+  });
+}
+
+function setBoneRotation(record, degrees) {
+  poseRig?.setManualRotation(record, degrees);
+  viewer.render();
+}
+
+function resetBone(record) {
+  poseRig?.resetBone(record);
+  viewer.render();
+}
+
+function resetAllPose() {
+  poseRig?.resetAll();
+  currentPoseKey = 'orig';
+  posePanel.setPose(currentPoseKey);
+  posePanel.setAllBoneValues();
+  resetRootTransform();
+  setPoseStatus(currentPoseKey);
+  viewer.render();
+}
+
+function mirrorBone(record) {
+  const mirrored = poseRig?.mirror(record);
+  if (!mirrored) return;
+  viewer.render();
 }
 
 function disposeCurrentModel() {
   if (!currentModel) return;
+  viewer.setGizmo(null, false);
   viewer.scene.remove(currentModel.root);
   disposeModel(currentModel);
   currentModel = null;
-  emitModelChange();
+  poseRig = null;
+  rootBaseline = null;
+  selectedBone = null;
+  posePanel.setBones([]);
+  posePanel.setGizmoEnabled(false);
+  currentPoseKey = 'orig';
+  setPoseStatus(currentPoseKey);
 }
 
 function renderBlendShapes() {
@@ -50,7 +148,7 @@ function renderBlendShapes() {
     value.textContent = `${Math.round(shape.influences[shape.index] * 100)}%`;
 
     const slider = document.createElement('input');
-    slider.className = 'blend-shape-slider';
+    slider.className = 'blend-shape-slider range-control';
     slider.type = 'range';
     slider.min = '-100';
     slider.max = '200';
@@ -136,6 +234,7 @@ async function loadModelResult(loadOperation) {
     }
 
     const previousModel = currentModel;
+    viewer.setGizmo(null, false);
     currentModel = modelRecord;
     viewer.scene.add(currentModel.root);
     installed = true;
@@ -143,10 +242,19 @@ async function loadModelResult(loadOperation) {
       viewer.scene.remove(previousModel.root);
       disposeModel(previousModel);
     }
+    poseRig = createPoseRig(currentModel.root);
+    rootBaseline = {
+      position: currentModel.root.position.clone(),
+      rotationY: currentModel.root.rotation.y
+    };
+    currentPoseKey = 'orig';
+    posePanel.setBones(poseRig.mappedBones, true);
+    posePanel.setGizmoEnabled(false);
+    applyPosePreset('orig');
+    setPoseStatus(currentPoseKey);
     renderModelControls();
     viewer.render();
     setStatus(`モデル読込完了: ${currentModel.name}`);
-    emitModelChange();
   } catch (error) {
     if (!installed) {
       if (modelRecord) disposeModel(modelRecord);
@@ -225,17 +333,23 @@ document.querySelectorAll('[data-background]').forEach(button => {
   });
 });
 
-getElement('light-intensity-input').addEventListener('input', event => {
-  const intensity = Number(event.currentTarget.value);
+function updateLightIntensity(intensity) {
+  getElement('light-intensity-input').value = String(intensity);
   viewer.setLightIntensity(intensity);
   getElement('light-intensity-value').textContent = intensity.toFixed(1);
-});
+}
 
-getElement('light-angle-input').addEventListener('input', event => {
-  const degrees = Number(event.currentTarget.value);
+getElement('light-intensity-input').addEventListener('input', event => updateLightIntensity(Number(event.currentTarget.value)));
+getElement('light-intensity-label').addEventListener('click', () => updateLightIntensity(0));
+
+function updateLightAngle(degrees) {
+  getElement('light-angle-input').value = String(degrees);
   viewer.setLightAngle(degrees);
   getElement('light-angle-value').textContent = `${degrees}°`;
-});
+}
+
+getElement('light-angle-input').addEventListener('input', event => updateLightAngle(Number(event.currentTarget.value)));
+getElement('light-angle-label').addEventListener('click', () => updateLightAngle(0));
 
 getElement('hide-ui-button').addEventListener('click', () => document.body.classList.add('ui-hidden'));
 getElement('show-ui-button').addEventListener('click', () => document.body.classList.remove('ui-hidden'));

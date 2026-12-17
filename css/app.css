@@ -98,6 +98,16 @@ input[type="file"] {
   font-size: 11px;
 }
 
+.pose-status {
+  align-self: flex-start;
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-background);
+  color: #bfdbfe;
+  font-size: 11px;
+}
+
 .ui-show-button {
   position: fixed;
   z-index: 30;
@@ -153,9 +163,9 @@ input[type="file"] {
 
 .tab-panel {
   display: none;
-  max-height: 36vh;
+  max-height: 38vh;
   overflow-y: auto;
-  padding: 12px;
+  padding: 8px 10px;
 }
 
 .tab-panel.is-active {
@@ -297,22 +307,200 @@ select {
 
 .blend-shape-slider {
   min-width: 0;
+}
+
+.range-control {
+  width: 100%;
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  accent-color: var(--accent);
   pointer-events: none;
   touch-action: pan-y;
 }
 
-.blend-shape-slider::-webkit-slider-thumb {
+.range-control::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(90deg, #718096 0 3px, transparent 3px 6px);
+}
+
+.range-control::-moz-range-track {
+  height: 3px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(90deg, #718096 0 3px, transparent 3px 6px);
+}
+
+.range-control::-webkit-slider-thumb {
   width: 20px;
   height: 20px;
+  margin-top: -8.5px;
+  appearance: none;
+  border: 1px solid #dbeafe;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, .65);
   pointer-events: auto;
   touch-action: pan-y;
 }
 
-.blend-shape-slider::-moz-range-thumb {
+.range-control::-moz-range-thumb {
   width: 20px;
   height: 20px;
+  border: 1px solid #dbeafe;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, .65);
   pointer-events: auto;
   touch-action: pan-y;
+}
+
+.slider-heading {
+  margin-bottom: 2px;
+}
+
+.slider-reset-label,
+.pose-range-label {
+  border: 0;
+  padding: 2px 0;
+  background: none;
+  color: #cbd5e1;
+  cursor: pointer;
+  font-size: 10px;
+  text-align: left;
+}
+
+.pose-section-title {
+  margin: 2px 0 5px;
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.pose-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.pose-preset-button {
+  min-width: 0;
+  min-height: 27px;
+  padding: 3px 2px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #202532;
+  color: #dbe3f0;
+  cursor: pointer;
+  font-size: 9px;
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.pose-preset-button.is-active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.model-transform-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 8px;
+  margin-bottom: 7px;
+}
+
+.pose-range-row {
+  display: grid;
+  grid-template-columns: minmax(38px, 44%) minmax(0, 1fr) 42px;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pose-range-value {
+  color: #cbd5e1;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pose-range-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bone-select {
+  width: 100%;
+  margin-bottom: 3px;
+}
+
+.bone-axis-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 5px;
+}
+
+.bone-axis-row {
+  grid-template-columns: 31px minmax(0, 1fr) 30px;
+  gap: 2px;
+}
+
+.pose-action-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.pose-action-button {
+  min-width: 0;
+  min-height: 27px;
+  padding: 3px 1px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #262c3a;
+  color: #e2e8f0;
+  cursor: pointer;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.pose-action-button:disabled {
+  opacity: .45;
+}
+
+.gizmo-mode-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.tab-panel input[type="range"] {
+  margin: 0;
+}
+
+@media (max-width: 359px) {
+  .tab-panel {
+    padding-right: 7px;
+    padding-left: 7px;
+  }
+
+  .bone-axis-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .pose-preset-button {
+    font-size: 8px;
+  }
 }
 
 .slider-heading {
