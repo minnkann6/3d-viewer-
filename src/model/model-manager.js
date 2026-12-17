@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-
-const NON_COLOR_TEXTURE_PATTERN = /(_n|_m|_e|_orm|normal|mask|rough|metal|ao|_s)$/i;
+import { existingColorMapIssue, selectTextureEntry } from './texture-matching.js';
 
 function collectTextures(value, textures, visited = new Set()) {
   if (!value || typeof value !== 'object' || visited.has(value)) return;
@@ -25,27 +24,6 @@ function modelTextures(model) {
     }
   });
   return textures;
-}
-
-function selectTextureEntry(materialName, materialCategory, textureEntries) {
-  const candidates = textureEntries.filter(entry => !NON_COLOR_TEXTURE_PATTERN.test(entry.name.replace(/\.[^/.]+$/, '').split(/[\\/]/).pop()));
-  if (candidates.length === 1) return candidates[0];
-  const normalizeKey = value => value
-    .replace(/\.[^/.]+$/, '')
-    .split(/[\\/]/).pop()
-    .replace(/^(mi_|t_)/i, '')
-    .replace(/md\d+/i, '')
-    .replace(/_(switch_)?(d|bc|albedo|color|diffuse|diff)(?:_.*)?$/i, '')
-    .replace(/[^a-z0-9]/gi, '')
-    .toLowerCase();
-  const materialKeys = [normalizeKey(materialName), normalizeKey(materialCategory)].filter(key => key.length >= 3);
-  const matchingEntries = candidates.filter(entry => {
-    const textureKey = normalizeKey(entry.name);
-    return materialKeys.some(key => textureKey === key || (key.length >= 8 && textureKey.includes(key)));
-  });
-  if (matchingEntries.length === 1) return matchingEntries[0];
-  const diffuseEntries = matchingEntries.filter(entry => /(_d|_bc|_albedo|_color|_diff)/i.test(entry.name));
-  return diffuseEntries.length === 1 ? diffuseEntries[0] : null;
 }
 
 export async function createModelRecord(loadedModel, isWireframe = false) {
@@ -86,11 +64,16 @@ export async function createModelRecord(loadedModel, isWireframe = false) {
       Object.assign(material, {
         vertexColors: false,
         side: THREE.DoubleSide,
-        wireframe: isWireframe,
-        transparent: alphaMaterial,
-        alphaTest: alphaMaterial ? 0.35 : 0
+        wireframe: isWireframe
       });
-      if (material.map && !NON_COLOR_TEXTURE_PATTERN.test(material.map.name || '')) {
+      if (alphaMaterial) {
+        material.transparent = true;
+        if (!(material.alphaTest > 0)) material.alphaTest = 0.35;
+      } else {
+        material.transparent = false;
+        material.alphaTest = 0;
+      }
+      if (material.map && !existingColorMapIssue(material)) {
         material.map.colorSpace = THREE.SRGBColorSpace;
         material.color?.setHex(0xffffff);
       } else if (!material.map && material.color) {
@@ -118,16 +101,26 @@ export async function createModelRecord(loadedModel, isWireframe = false) {
   const textureLoader = new THREE.TextureLoader();
   for (const materialRecord of record.materials) {
     const material = materialRecord.material;
-    if (material.map) continue;
+    const mapIssue = existingColorMapIssue(material);
+    if (!mapIssue) {
+      console.debug('[Texture auto-assign]', material.name, 'kept existing map:', material.map.name || '(unnamed)');
+      continue;
+    }
     const textureEntry = selectTextureEntry(material.name, materialRecord.name, textureEntries);
-    if (!textureEntry) continue;
+    if (!textureEntry) {
+      console.debug('[Texture auto-assign]', material.name, 'skipped:', mapIssue, '(no matching diffuse texture)');
+      continue;
+    }
     const textureUrl = await bundle.getUrl(textureEntry);
     const texture = await textureLoader.loadAsync(textureUrl);
     texture.colorSpace = THREE.SRGBColorSpace;
+    const oldTexture = material.map;
     material.map = texture;
     material.color?.setHex(0xffffff);
     material.needsUpdate = true;
     record.additionalTextures.add(texture);
+    if (oldTexture && !modelTextures(record).has(oldTexture)) oldTexture.dispose();
+    console.debug('[Texture auto-assign]', material.name, `${oldTexture?.name || '(no map)'} -> ${textureEntry.name}`);
   }
 
   return record;

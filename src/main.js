@@ -1,11 +1,11 @@
-import { createViewer } from './core/viewer.js?v=1.0.0';
-import { loadModelInput, loadModelFolder } from './loaders/model-loader.js?v=1.0.0';
+import { createViewer } from './core/viewer.js?v=1.0.1';
+import { loadModelInput, loadModelFolder } from './loaders/model-loader.js?v=1.0.1';
 import {
   createModelRecord,
   disposeModel,
   replaceMaterialTexture,
   setModelWireframe
-} from './model/model-manager.js?v=1.0.0';
+} from './model/model-manager.js?v=1.0.1';
 
 const getElement = id => document.getElementById(id);
 const viewer = createViewer(getElement('viewer'));
@@ -40,15 +40,17 @@ function renderBlendShapes() {
     const control = document.createElement('div');
     control.className = 'slider-control';
 
-    const heading = document.createElement('div');
-    heading.className = 'slider-heading';
-    const label = document.createElement('span');
+    const label = document.createElement('button');
+    label.className = 'blend-shape-label';
+    label.type = 'button';
     label.textContent = shape.name;
+    label.setAttribute('aria-label', `${shape.name} を0%に戻す`);
     const value = document.createElement('span');
+    value.className = 'blend-shape-value';
     value.textContent = `${Math.round(shape.influences[shape.index] * 100)}%`;
-    heading.append(label, value);
 
     const slider = document.createElement('input');
+    slider.className = 'blend-shape-slider';
     slider.type = 'range';
     slider.min = '-100';
     slider.max = '200';
@@ -60,7 +62,21 @@ function renderBlendShapes() {
       value.textContent = `${slider.value}%`;
     });
 
-    control.append(heading, slider);
+    const resetButton = document.createElement('button');
+    resetButton.className = 'blend-shape-reset';
+    resetButton.type = 'button';
+    resetButton.textContent = '0';
+    resetButton.setAttribute('aria-label', `${shape.name} を0%に戻す`);
+    const reset = () => {
+      shape.influences[shape.index] = 0;
+      slider.value = '0';
+      value.textContent = '0%';
+      viewer.render();
+    };
+    label.addEventListener('click', reset);
+    resetButton.addEventListener('click', reset);
+
+    control.append(label, slider, resetButton, value);
     list.appendChild(control);
   });
 }
@@ -235,19 +251,6 @@ getElement('save-screenshot-button').addEventListener('click', () => {
     setStatus(`撮影エラー: ${error.message || error}`);
   }
 });
-
-if (new URLSearchParams(window.location.search).get('dev') === '1') {
-  import('./dev/dev-tools.js?v=1.0.0')
-    .then(({ initializeDevTools }) => initializeDevTools({
-      getModel: () => currentModel,
-      loadTempModel: file => loadModelResult(report => loadModelInput(file, report)),
-      setStatus
-    }))
-    .catch(error => {
-      console.error(error);
-      setStatus(`開発ツール読込エラー: ${error.message || error}`);
-    });
-}
 
 window.addEventListener('pagehide', event => {
   if (event.persisted) return;
